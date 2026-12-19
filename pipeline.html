@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <script src="theme.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Embudo de Ventas | CRM Inteligente</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="pipeline.css">
+    <link rel="stylesheet" href="copilot-widget.css">
+    <link rel="stylesheet" href="theme.css">
+</head>
+<body class="crm-app">
+
+    <!-- =====================================================================
+         1. BARRA LATERAL DE NAVEGACIÓN (ESTILO KOMMO RAIL)
+         ===================================================================== -->
+    <aside class="left-rail">
+        <a href="index.html" class="rail-logo" title="CRM Inteligente">IA</a>
+
+        <nav class="rail-nav">
+            <a href="dashboard.html" class="rail-item" title="Panel principal y métricas">
+                <span class="rail-icon">📊</span>
+                <span class="rail-label">Panel principal</span>
+            </a>
+            <a href="pipeline.html" class="rail-item active" title="Embudo de Ventas">
+                <span class="rail-icon">🎯</span>
+                <span class="rail-label">Prospectos</span>
+            </a>
+            <a href="chats.html" class="rail-item" title="Buzón Unificado">
+                <span class="rail-icon">💬</span>
+                <span class="rail-label">Chats</span>
+                <span class="rail-badge" style="display:none">0</span>
+            </a>
+            <a href="contacts.html" class="rail-item" title="Base de Contactos">
+                <span class="rail-icon">👥</span>
+                <span class="rail-label">Contactos</span>
+            </a>
+            <a href="ai-agents.html" class="rail-item" title="Automatizaciones y Bots IA">
+                <span class="rail-icon">🤖</span>
+                <span class="rail-label">IA & Bots</span>
+            </a>
+            <a href="settings.html" class="rail-item" title="Configuración del Sistema">
+                <span class="rail-icon">⚙️</span>
+                <span class="rail-label">Ajustes</span>
+            </a>
+        </nav>
+
+        <div class="rail-bottom">
+            <div class="rail-avatar" title="Administrador">AG</div>
+        </div>
+    </aside>
+
+    <!-- =====================================================================
+         2. CONTENEDOR PRINCIPAL DEL ESPACIO DE TRABAJO
+         ===================================================================== -->
+    <div class="crm-main">
+
+        <!-- BARRA SUPERIOR DE CONTROL Y FILTROS -->
+        <header class="crm-topbar">
+            <div class="topbar-left">
+                <h1 class="pipeline-heading">Embudo de Ventas</h1>
+
+                <div class="view-switcher" id="pipeline-view-switcher">
+                    <button class="view-btn active" title="Vista Embudo">▦ Embudo</button>
+                    <button class="view-btn" title="Vista Lista">☰ Lista</button>
+                </div>
+
+                <div class="view-switcher" id="pipeline-owner-filter" role="group" aria-label="Filtrar por responsable">
+                    <button type="button" class="view-btn active" data-owner-filter="all">Todos</button>
+                    <button type="button" class="view-btn" data-owner-filter="mine">Mis prospectos</button>
+                    <button type="button" class="view-btn" data-owner-filter="unassigned">Sin asignar</button>
+                </div>
+            </div>
+
+            <div class="topbar-center">
+                <div class="crm-search">
+                    <span>🔍</span>
+                    <input type="text" id="search-leads" placeholder="Buscar por nombre, empresa, teléfono o #etiqueta...">
+                </div>
+            </div>
+
+            <div class="topbar-right">
+                <div class="pipeline-kpis">
+                    <span class="kpi-pill">Total activo: <strong id="global-total">$0</strong></span>
+                </div>
+                <button id="btn-filter-handoff" class="btn-secondary">🤝 Esperando asesor</button>
+                <button id="btn-filter-ai" class="btn-secondary">🔥 Calientes IA</button>
+                <button type="button" id="btn-open-pipeline-config" class="btn-secondary" hidden>⚙️ Configurar embudo</button>
+                <button type="button" id="btn-save-pipeline-edit" class="btn-primary-crm" hidden>Guardar cambios</button>
+                <button id="btn-open-lead-modal" class="btn-primary-crm">+ Nuevo Prospecto</button>
+            </div>
+        </header>
+
+        <!-- =====================================================================
+             3. TABLERO DE EMBUDO (RENDERIZADO DINÁMICAMENTE POR pipeline.js)
+             ===================================================================== -->
+        <main class="kanban-wrapper">
+            <section class="kanban-board" id="kanban-board"></section>
+        </main>
+    </div>
+
+    <!-- =====================================================================
+         4. FICHA COMPLETA DEL PROSPECTO (PANEL DESLIZANTE)
+         ===================================================================== -->
+    <div class="drawer-overlay" id="lead-drawer" hidden>
+        <div class="drawer-panel">
+            <!-- Columna Izquierda: Datos y Campos del Cliente -->
+            <div class="drawer-left">
+                <div class="drawer-header">
+                    <button id="btn-close-drawer" class="btn-back">← Volver al embudo</button>
+                    <span class="drawer-lead-id" id="drawer-id">Prospecto #101</span>
+                </div>
+
+                <h2 id="drawer-title" class="drawer-title">Título del prospecto</h2>
+                <div class="drawer-stage-badge" id="drawer-stage">Prospectos entrantes</div>
+
+                <div class="drawer-section">
+                    <h4>Detalles de la Oportunidad</h4>
+                    <label class="field-group">
+                        <span>Presupuesto ($ MXN)</span>
+                        <input type="number" id="drawer-value">
+                    </label>
+                    <label class="field-group">
+                        <span>Responsable</span>
+                        <select id="drawer-owner">
+                            <option value="">Sin asignar</option>
+                        </select>
+                    </label>
+                    <label class="field-group">
+                        <span>Probabilidad de Cierre (IA)</span>
+                        <input type="text" id="drawer-score" readonly>
+                    </label>
+                </div>
+
+                <div class="drawer-section">
+                    <h4>Contacto Principal</h4>
+                    <label class="field-group">
+                        <span>Nombre completo</span>
+                        <input type="text" id="drawer-contact">
+                    </label>
+                    <label class="field-group">
+                        <span>Empresa</span>
+                        <input type="text" id="drawer-company">
+                    </label>
+                    <label class="field-group">
+                        <span>Teléfono / WhatsApp</span>
+                        <input type="text" id="drawer-phone">
+                    </label>
+                    <label class="field-group">
+                        <span>Correo electrónico</span>
+                        <input type="email" id="drawer-email">
+                    </label>
+                </div>
+
+                <div class="drawer-section" id="drawer-tasks-section">
+                    <h4>Tareas de Seguimiento</h4>
+                    <div class="drawer-task-add-row">
+                        <input type="text" id="drawer-task-input" placeholder="Nueva tarea de seguimiento...">
+                        <button type="button" id="btn-add-drawer-task" class="btn-secondary">+</button>
+                    </div>
+                    <ul class="drawer-tasks-list" id="drawer-tasks-list"></ul>
+                </div>
+
+                <button id="btn-save-drawer" class="btn-primary-crm full-width">Guardar Cambios</button>
+            </div>
+
+            <!-- Columna Derecha: Historial y Notas Internas -->
+            <div class="drawer-right">
+                <div class="timeline-header">
+                    <h3>Actividad e historial</h3>
+                    <div class="drawer-timeline-actions">
+                        <span class="channel-indicator" id="drawer-channel">Canal: WhatsApp</span>
+                        <a href="chats.html" id="btn-open-chat-drawer" class="btn-primary-crm drawer-open-chat-btn">Abrir conversación →</a>
+                    </div>
+                </div>
+
+                <div class="timeline-feed" id="drawer-timeline">
+                    <div class="system-event">✨ Prospecto creado automáticamente y analizado por IA</div>
+                    <div class="note-card">
+                        <strong>Nota interna:</strong>
+                        <p id="drawer-notes">Aquí aparecerán las notas del cliente...</p>
+                    </div>
+                </div>
+
+                <!-- Caja de acción inferior (Exclusivamente Notas internas) -->
+                <div class="timeline-composer">
+                    <div class="composer-tabs">
+                        <span class="comp-tab active" data-mode="note">📝 Nota interna</span>
+                    </div>
+                    <div class="composer-input-row">
+                        <textarea id="composer-text" rows="2" placeholder="Escribe una nota interna visible solo para tu equipo..."></textarea>
+                        <button id="btn-send-timeline" class="btn-primary-crm">Guardar nota</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         5. MODAL PARA CREAR NUEVO PROSPECTO
+         ===================================================================== -->
+    <div class="modal-overlay" id="modal-new-lead" hidden>
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2>Crear Nuevo Prospecto</h2>
+                <button id="btn-close-modal" class="btn-close">✕</button>
+            </div>
+            <form id="form-new-lead" class="modal-form">
+                <label>
+                    Título de la oportunidad
+                    <input type="text" id="input-lead-title" placeholder="Ej. Plan Anual Empresa X" required>
+                </label>
+                <label>
+                    Nombre del contacto
+                    <input type="text" id="input-lead-contact" placeholder="Ej. Laura Gómez" required>
+                </label>
+                <label>
+                    Empresa
+                    <input type="text" id="input-lead-company" placeholder="Ej. Grupo Comercial MX" required>
+                </label>
+                <div class="form-row">
+                    <label>
+                        Valor estimado ($ MXN)
+                        <input type="number" id="input-lead-value" placeholder="15000" required>
+                    </label>
+                    <label>
+                        Canal de origen
+                        <select id="input-lead-channel">
+                            <option value="WhatsApp">WhatsApp</option>
+                            <option value="Telegram">Telegram</option>
+                            <option value="Instagram">Instagram</option>
+                            <option value="Messenger">Messenger</option>
+                            <option value="TikTok">TikTok</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" id="btn-cancel-modal" class="btn-secondary">Cancelar</button>
+                    <button type="submit" class="btn-primary-crm">Guardar Prospecto</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         6. PANEL COMPACTO DE BOT Y REPARTO POR ETAPA (MODO EDICIÓN)
+         ===================================================================== -->
+    <div class="modal-overlay" id="modal-stage-bot" hidden>
+        <div class="modal-box stage-bot-modal" role="dialog" aria-modal="true" aria-labelledby="stage-bot-modal-title">
+            <div class="modal-header stage-bot-header">
+                <div>
+                    <h2 id="stage-bot-modal-title">Configurar bot de etapa</h2>
+                    <p class="stage-bot-subtitle" id="stage-bot-stage-name"></p>
+                </div>
+                <button type="button" id="btn-close-stage-bot" class="btn-close" aria-label="Cerrar panel de bot">✕</button>
+            </div>
+            <form id="form-stage-bot" class="modal-form stage-bot-form">
+                <div class="bot-trigger-box">
+                    <span class="bot-trigger-label">Disparador</span>
+                    <div class="bot-trigger-value">⚡ Cuando el prospecto entra o envía mensaje en esta etapa</div>
+                </div>
+
+                <label>
+                    Alcance de la IA
+                    <select id="stage-bot-ai-mode">
+                        <option value="active">IA activa (responde y califica)</option>
+                        <option value="handoff">Traspaso inmediato a asesor</option>
+                        <option value="paused">IA apagada (solo humano)</option>
+                    </select>
+                </label>
+
+                <label>
+                    <span class="stage-bot-field-head">
+                        <span>Indicación manual para la IA (opcional)</span>
+                        <span id="stage-bot-instr-counter" class="stage-char-counter">0/120</span>
+                    </span>
+                    <input type="text" id="stage-bot-instruction" maxlength="120" placeholder="Ej. Pedir ciudad y presupuesto antes de pasar a un asesor.">
+                </label>
+
+                <label>
+                    Asignar responsable (Reparto)
+                    <select id="stage-bot-assign-mode">
+                        <option value="manual">Manual</option>
+                        <option value="assignees">Seleccionar asesores</option>
+                    </select>
+                </label>
+
+                <div id="stage-bot-assignees-wrap" class="bot-assignees-wrap" hidden>
+                    <div id="stage-bot-assignees-list" class="bot-assignees-list"></div>
+                    <p id="stage-bot-assign-hint" class="bot-assign-hint"></p>
+                </div>
+
+                <div class="modal-actions stage-bot-actions">
+                    <button type="button" id="btn-cancel-stage-bot" class="btn-secondary">Cancelar</button>
+                    <button type="submit" class="btn-primary-crm">Aplicar a la etapa</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!--
+      ORDEN DE CARGA IMPORTANTE:
+      1) Firebase CDN + firebase-config.js → Auth + Firestore
+      2) crmUI.js + crmStore.js + nav.js + auth-guard.js
+      3) pipeline.js → vista de embudo sincronizada con Firestore
+    -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="crmUI.js"></script>
+    <script src="crmStore.js"></script>
+    <script src="nav.js"></script>
+    <script src="auth-guard.js"></script>
+    <script src="aiService.js"></script>
+    <script src="pipeline.js"></script>
+    <script src="copilot-widget.js"></script>
+</body>
+</html>

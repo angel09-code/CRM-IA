@@ -1,0 +1,584 @@
+/* =====================================================================
+   CRM INTELIGENTE - ESTILOS DE BASE DE CONTACTOS Y EMPRESAS (contacts.css)
+   Complementa las variables, barra lateral y modales de pipeline.css
+   ===================================================================== */
+
+.page-heading {
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: var(--brand-dark);
+    letter-spacing: -0.4px;
+}
+
+.crm-topbar .crm-search {
+    width: 360px;
+    max-width: 100%;
+}
+
+.crm-topbar .crm-search:focus-within {
+    width: 400px;
+}
+
+/* =====================================================================
+   1. BARRA DE ACCIONES MASIVAS (BULK ACTIONS)
+   ===================================================================== */
+.bulk-actions-bar {
+    background: var(--surface-elevated, var(--bg-column));
+    border-bottom: 1px solid var(--border-default, var(--border));
+    padding: 9px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    animation: fadeDown 160ms var(--ease-out-expo, ease-out);
+}
+
+.bulk-actions-bar[hidden] {
+    display: none !important;
+}
+
+@keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.bulk-info {
+    font-size: 0.88rem;
+    color: var(--brand-dark);
+    font-weight: 600;
+}
+
+.bulk-info strong {
+    font-weight: 800;
+    color: var(--brand-primary);
+}
+
+.bulk-buttons {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.btn-danger-outline {
+    background: var(--sem-danger-bg);
+    border: 1px solid var(--sem-danger-border);
+    color: var(--sem-danger-text);
+    padding: 6px 12px;
+    border-radius: 9px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: filter 140ms ease;
+}
+
+.btn-danger-outline:hover {
+    filter: brightness(0.95);
+}
+
+/* =====================================================================
+   2. ÁREA DE TRABAJO Y TABLA DE CONTACTOS (DENSIDAD 1280px)
+   ===================================================================== */
+.contacts-workspace {
+    flex: 1;
+    padding: 16px 20px 40px;
+    overflow-x: auto;
+}
+
+.table-card {
+    background: var(--surface-card, var(--bg-white));
+    border: 1px solid var(--border-subtle, var(--border-light));
+    border-radius: 14px;
+    box-shadow: var(--shadow-sm);
+    overflow-x: auto;
+}
+
+.contacts-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    min-width: 820px;
+}
+
+.contacts-table thead {
+    background: var(--surface-subtle, var(--bg-column));
+    border-bottom: 1px solid var(--border-subtle, var(--border-light));
+}
+
+.contacts-table th {
+    padding: 10px 12px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-tertiary, var(--text-muted));
+    white-space: nowrap;
+}
+
+.contacts-table tbody tr {
+    border-bottom: 1px solid var(--border-subtle, var(--bg-column));
+    transition: background-color 80ms ease;
+}
+
+.contacts-table tbody tr:last-child {
+    border-bottom: none;
+}
+
+.contacts-table tbody tr:hover {
+    background-color: var(--surface-hover, var(--bg-column));
+}
+
+.contacts-table tbody tr.row-selected {
+    background-color: var(--surface-subtle, var(--bg-column));
+}
+
+.contacts-table td {
+    padding: 10px 12px;
+    font-size: 0.84rem;
+    color: var(--text-main);
+    vertical-align: middle;
+}
+
+/* Truncado seguro en columnas propensas a desbordar a 1280px */
+.contacts-table td:nth-child(3) {
+    max-width: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.contacts-table td:nth-child(5) {
+    max-width: 175px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.contacts-table td:nth-child(8) {
+    max-width: 150px;
+}
+
+.col-check {
+    width: 40px;
+    text-align: center;
+}
+
+.col-check input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--brand-primary);
+    cursor: pointer;
+}
+
+/* Celda de perfil del contacto */
+.contact-cell {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 190px;
+    max-width: 240px;
+}
+
+.contact-cell > div {
+    min-width: 0;
+    flex: 1;
+}
+
+.contact-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    font-weight: 700;
+    font-size: 0.76rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.contact-avatar.wa { background: var(--sem-success-bg); color: var(--sem-success-text); }
+.contact-avatar.tg { background: rgba(14, 165, 233, 0.14); color: #0284c7; }
+.contact-avatar.ig { background: var(--sem-ai-bg); color: var(--sem-ai-text); }
+.contact-avatar.tk { background: var(--surface-subtle); color: var(--text-main); }
+.contact-avatar.ms { background: var(--sem-cold-bg); color: var(--sem-cold-text); }
+
+.contact-name {
+    display: block;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--brand-dark);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.contact-role {
+    display: block;
+    font-size: 0.74rem;
+    color: var(--text-tertiary, var(--text-muted));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.phone-link {
+    font-weight: 600;
+    color: var(--brand-primary);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.phone-link:hover {
+    text-decoration: underline;
+}
+
+/* Píldoras de etapa vinculada */
+.stage-pill {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 20px;
+    white-space: nowrap;
+}
+
+.stage-pill.blue { background: var(--sem-cold-bg); color: var(--sem-cold-text); }
+.stage-pill.purple { background: var(--sem-ai-bg); color: var(--sem-ai-text); }
+.stage-pill.amber { background: var(--sem-hot-bg); color: var(--sem-hot-text); }
+.stage-pill.green { background: var(--sem-success-bg); color: var(--sem-success-text); }
+
+.table-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.col-actions {
+    width: 84px;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.btn-table-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid var(--border-default, var(--border-light));
+    background: var(--surface-card, var(--bg-white));
+    font-size: 0.84rem;
+    cursor: pointer;
+    margin-left: 4px;
+    transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.btn-table-action:hover {
+    background: var(--surface-hover, var(--bg-soft-lilac));
+    border-color: var(--border-focus, var(--border));
+}
+
+/* =====================================================================
+   3. FICHA LATERAL DE EDICIÓN DEL CONTACTO (DRAWER)
+   ===================================================================== */
+.contact-drawer-panel {
+    width: 100%;
+    max-width: 460px;
+    height: 100vh;
+    background: var(--bg-column);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    box-shadow: var(--shadow-lg);
+    animation: slideIn 0.22s ease-out;
+}
+
+.drawer-profile-banner {
+    background: var(--bg-white);
+    border: 1px solid var(--border-light);
+    border-radius: 16px;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    box-shadow: var(--shadow-sm);
+}
+
+.drawer-big-avatar {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent) 100%);
+    color: var(--btn-primary-text);
+    font-size: 1.05rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.drawer-profile-banner h2 {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--brand-dark);
+    margin-bottom: 2px;
+}
+
+.drawer-profile-banner p {
+    font-size: 0.84rem;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.drawer-form-scroll {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-right: 4px;
+}
+
+.field-group textarea {
+    padding: 9px 11px;
+    border-radius: 8px;
+    border: 1px solid var(--border-light);
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: var(--text-main);
+    background: var(--bg-column);
+    resize: vertical;
+    outline: none;
+}
+
+.field-group textarea:focus {
+    border-color: var(--brand-primary);
+    background: var(--bg-white);
+}
+
+.drawer-footer-actions {
+    padding-top: 6px;
+    padding-bottom: 12px;
+}
+
+/* =====================================================================
+   4. RESPONSIVE
+   ===================================================================== */
+@media (max-width: 768px) {
+    .crm-topbar .crm-search,
+    .crm-topbar .crm-search:focus-within {
+        width: 100%;
+    }
+    .contacts-workspace {
+        padding: 16px;
+    }
+    .bulk-actions-bar {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 12px 16px;
+    }
+    .contact-drawer-panel {
+        max-width: 100%;
+    }
+}
+
+/* =====================================================================
+   FASE H.1 — IMPORTACIÓN DE CONTACTOS POR CSV
+   ===================================================================== */
+.import-modal-box {
+    max-width: 880px;
+    width: 94vw;
+    max-height: 90vh;
+    overflow-y: auto;
+}
+
+.import-dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 44px 24px;
+    border: 2px dashed var(--border);
+    border-radius: 18px;
+    background: var(--bg-column);
+    color: var(--text-main);
+    text-align: center;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+.import-dropzone:hover,
+.import-dropzone:focus-visible,
+.import-dropzone.is-dragover {
+    background: var(--bg-column);
+    border-color: var(--accent);
+    outline: none;
+}
+
+.import-dropzone.is-dragover {
+    transform: scale(1.01);
+}
+
+.import-drop-icon {
+    font-size: 2.2rem;
+}
+
+.import-drop-hint,
+.import-help,
+.import-file-info {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+
+.import-help {
+    margin-top: 14px;
+    line-height: 1.5;
+}
+
+.import-file-info {
+    margin-bottom: 12px;
+    font-weight: 600;
+}
+
+.import-preview-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+}
+
+.import-preview-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+}
+
+.import-preview-table th,
+.import-preview-table td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border-light);
+    white-space: nowrap;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.import-preview-table th {
+    background: var(--bg-column);
+    vertical-align: top;
+    min-width: 160px;
+}
+
+.import-col-name {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 800;
+    color: var(--text-main);
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.import-map-select {
+    width: 100%;
+    padding: 7px 8px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg-card);
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.import-map-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.15);
+}
+
+.import-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.import-stat {
+    flex: 1 1 140px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.import-stat strong {
+    font-size: 1.5rem;
+    font-weight: 800;
+    line-height: 1.1;
+}
+
+.import-stat.ok  { background: var(--sem-success-bg); color: var(--sem-success-text); }
+.import-stat.dup { background: var(--sem-hot-bg); color: var(--sem-hot-text); }
+.import-stat.err { background: var(--sem-danger-bg); color: var(--sem-danger-text); }
+
+.import-warning {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--sem-hot-bg);
+    color: var(--sem-hot-text);
+    border: 1px solid var(--sem-hot-border);
+    font-size: 0.86rem;
+    font-weight: 600;
+}
+
+.import-issue-list {
+    margin-top: 12px;
+    padding: 12px 16px 12px 30px;
+    list-style: disc;
+    border-radius: 12px;
+    background: var(--bg-column);
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    max-height: 160px;
+    overflow-y: auto;
+}
+
+.import-issue-list li + li {
+    margin-top: 4px;
+}
+
+.import-more {
+    list-style: none;
+    font-style: italic;
+}
+
+.import-result {
+    text-align: center;
+    padding: 12px 0;
+}
+
+.import-result-icon {
+    font-size: 2.4rem;
+    margin-bottom: 8px;
+}
+
+.import-result-headline {
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: var(--text-main);
+}
+
+.import-result .import-summary {
+    justify-content: center;
+}
+
+.import-result .import-issue-list {
+    text-align: left;
+}

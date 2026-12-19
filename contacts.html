@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <script src="theme.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contactos y Empresas | CRM Inteligente</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="pipeline.css">
+    <link rel="stylesheet" href="contacts.css">
+    <link rel="stylesheet" href="copilot-widget.css">
+    <link rel="stylesheet" href="theme.css">
+</head>
+<body class="crm-app">
+
+    <!-- =====================================================================
+         1. BARRA LATERAL DE NAVEGACIÓN (LEFT RAIL UNIFICADO)
+         ===================================================================== -->
+    <aside class="left-rail">
+        <a href="index.html" class="rail-logo" title="CRM Inteligente">IA</a>
+
+        <nav class="rail-nav">
+            <a href="dashboard.html" class="rail-item" title="Panel principal y métricas">
+                <span class="rail-icon">📊</span>
+                <span class="rail-label">Panel principal</span>
+            </a>
+            <a href="pipeline.html" class="rail-item" title="Embudo de Ventas">
+                <span class="rail-icon">🎯</span>
+                <span class="rail-label">Prospectos</span>
+            </a>
+            <a href="chats.html" class="rail-item" title="Buzón Unificado">
+                <span class="rail-icon">💬</span>
+                <span class="rail-label">Chats</span>
+                <span class="rail-badge" id="contacts-unread-badge" style="display:none">0</span>
+            </a>
+            <a href="contacts.html" class="rail-item active" title="Base de Contactos">
+                <span class="rail-icon">👥</span>
+                <span class="rail-label">Contactos</span>
+            </a>
+            <a href="ai-agents.html" class="rail-item" title="Automatizaciones y Bots IA">
+                <span class="rail-icon">🤖</span>
+                <span class="rail-label">IA & Bots</span>
+            </a>
+            <a href="settings.html" class="rail-item" title="Configuración del Sistema">
+                <span class="rail-icon">⚙️</span>
+                <span class="rail-label">Ajustes</span>
+            </a>
+        </nav>
+
+        <div class="rail-bottom">
+            <div class="rail-avatar" title="Administrador">AG</div>
+        </div>
+    </aside>
+
+    <!-- =====================================================================
+         2. CONTENEDOR PRINCIPAL DE BASE DE DATOS DE CONTACTOS
+         ===================================================================== -->
+    <div class="crm-main">
+
+        <!-- BARRA SUPERIOR DE CONTROL -->
+        <header class="crm-topbar">
+            <div class="topbar-left">
+                <h1 class="page-heading">Base de Contactos</h1>
+                <div class="view-switcher" id="segment-filters">
+                    <button type="button" class="view-btn active" data-segment="all">Todos (<span id="count-all">8</span>)</button>
+                    <button type="button" class="view-btn" data-segment="cliente">Clientes Activos</button>
+                    <button type="button" class="view-btn" data-segment="prospecto">Prospectos IA</button>
+                </div>
+            </div>
+
+            <div class="topbar-center">
+                <div class="crm-search">
+                    <span>🔍</span>
+                    <input type="text" id="contact-search-input" placeholder="Buscar por nombre, empresa, correo o teléfono...">
+                </div>
+            </div>
+
+            <div class="topbar-right">
+                <button type="button" id="btn-import-csv" class="btn-secondary" title="Importar contactos desde un archivo CSV">📤 Importar CSV</button>
+                <button type="button" id="btn-export-csv" class="btn-secondary" title="Descargar base de datos en Excel/CSV">📥 Exportar CSV</button>
+                <button type="button" id="btn-open-contact-modal" class="btn-primary-crm">+ Nuevo Contacto</button>
+            </div>
+        </header>
+
+        <!-- BARRA DE ACCIONES MASIVAS (Aparece al marcar casillas) -->
+        <div class="bulk-actions-bar" id="bulk-actions-bar" hidden>
+            <div class="bulk-info">
+                <strong id="selected-count">0</strong> contactos seleccionados
+            </div>
+            <div class="bulk-buttons">
+                <button type="button" id="btn-bulk-tag" class="btn-secondary">🏷️ Agregar Etiqueta</button>
+                <button type="button" id="btn-bulk-delete" class="btn-danger-outline">🗑️ Eliminar Seleccionados</button>
+            </div>
+        </div>
+
+        <!-- =====================================================================
+             3. TABLA DE CONTACTOS Y EMPRESAS
+             ===================================================================== -->
+        <main class="contacts-workspace">
+            <div class="table-card">
+                <table class="contacts-table" id="contacts-table">
+                    <thead>
+                        <tr>
+                            <th class="col-check">
+                                <input type="checkbox" id="select-all-contacts" aria-label="Seleccionar todos">
+                            </th>
+                            <th>Contacto</th>
+                            <th>Empresa</th>
+                            <th>Teléfono / WhatsApp</th>
+                            <th>Correo Electrónico</th>
+                            <th>Canal</th>
+                            <th>Estado / Embudo</th>
+                            <th>Etiquetas</th>
+                            <th class="col-actions">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="contacts-tbody">
+                        <!-- Contacto 1 -->
+                        <tr data-id="101" data-segment="prospecto" data-name="Carlos Mendoza" data-role="Director de Operaciones" data-company="Grupo Logístico Sur" data-phone="+52 999 123 4567" data-email="cmendoza@logistica.mx" data-channel="WhatsApp" data-stage="Prospectos entrantes" data-value="18500" data-tags="#Urgente,#15Usuarios" data-notes="Director de operaciones. Busca integrar 15 líneas de WhatsApp.">
+                            <td class="col-check"><input type="checkbox" class="row-checkbox"></td>
+                            <td>
+                                <div class="contact-cell">
+                                    <span class="contact-avatar wa">CM</span>
+                                    <div>
+                                        <strong class="contact-name">Carlos Mendoza</strong>
+                                        <span class="contact-role">Director de Operaciones</span>
+                                    </div>
+                                </div>
+                            </td>
+                            <td><strong>Grupo Logístico Sur</strong></td>
+                            <td><a href="chats.html" class="phone-link">+52 999 123 4567</a></td>
+                            <td>cmendoza@logistica.mx</td>
+                            <td><span class="channel-tag wa">WhatsApp</span></td>
+                            <td><span class="stage-pill blue">Prospectos entrantes</span></td>
+                            <td>
+                                <div class="table-tags">
+                                    <span class="tag">#Urgente</span>
+                                    <span class="tag">#15Usuarios</span>
+                                </div>
+                            </td>
+                            <td class="col-actions">
+                                <button type="button" class="btn-table-action btn-edit-contact" title="Ver ficha completa">✏️</button>
+                                <a href="chats.html" class="btn-table-action" title="Abrir chat">💬</a>
+                            </td>
+                        </tr>
+
+                        <!-- Contacto 2 -->
+                        <tr data-id="102" data-segment="prospecto" data-name="Sofía Ramírez" data-role="Administradora" data-company="Clínica Dental Nova" data-phone="+52 55 8765 4321" data-email="contacto@dentalnova.com" data-channel="Instagram" data-stage="Contacto Inicial (IA)" data-value="12000" data-tags="#Salud,#InstagramDM" data-notes="Interesada en agendar citas automáticas desde Instagram.">
+                            <td class="col-check"><input type="checkbox" class="row-checkbox"></td>
+                            <td>
+                                <div class="contact-cell">
+                                    <span class="contact-avatar ig">SR</span>
+                                    <div>
+                                        <strong class="contact-name">Sofía Ramírez</strong>
+                                        <span class="contact-role">Administradora</span>
+                                    </div>
+                                </div>
+                            </td>
+                            <td><strong>Clínica Dental Nova</strong></td>
+                            <td><a href="chats.html" class="phone-link">+52 55 8765 4321</a></td>
+                            <td>contacto@dentalnova.com</td>
+                            <td><span class="channel-tag ig">Instagram</span></td>
+                            <td><span class="stage-pill purple">Contacto Inicial (IA)</span></td>
+                            <td>
+                                <div class="table-tags">
+                                    <span class="tag">#Salud</span>
+                                </div>
+                            </td>
+                            <td class="col-actions">
+                                <button type="button" class="btn-table-action btn-edit-contact" title="Ver ficha completa">✏️</button>
+                                <a href="chats.html" class="btn-table-action" title="Abrir chat">💬</a>
+                            </td>
+                        </tr>
+
+                        <!-- Contacto 3 -->
+                        <tr data-id="103" data-segment="prospecto" data-name="Elena Ríos" data-role="Gerente Comercial" data-company="Inmobiliaria Horizonte" data-phone="+52 81 9988 7766" data-email="erios@horizonte.mx" data-channel="WhatsApp" data-stage="Propuesta Enviada" data-value="36000" data-tags="#Enterprise,#VIP" data-notes="Equipo comercial de 40 asesores inmobiliarios.">
+                            <td class="col-check"><input type="checkbox" class="row-checkbox"></td>
+                            <td>
+                                <div class="contact-cell">
+                                    <span class="contact-avatar wa">ER</span>
+                                    <div>
+                                        <strong class="contact-name">Elena Ríos</strong>
+                                        <span class="contact-role">Gerente Comercial</span>
+                                    </div>
+                                </div>
+                            </td>
+                            <td><strong>Inmobiliaria Horizonte</strong></td>
+                            <td><a href="chats.html" class="phone-link">+52 81 9988 7766</a></td>
+                            <td>erios@horizonte.mx</td>
+                            <td><span class="channel-tag wa">WhatsApp</span></td>
+                            <td><span class="stage-pill amber">Propuesta Enviada</span></td>
+                            <td>
+                                <div class="table-tags">
+                                    <span class="tag">#Enterprise</span>
+                                    <span class="tag">#VIP</span>
+                                </div>
+                            </td>
+                            <td class="col-actions">
+                                <button type="button" class="btn-table-action btn-edit-contact" title="Ver ficha completa">✏️</button>
+                                <a href="chats.html" class="btn-table-action" title="Abrir chat">💬</a>
+                            </td>
+                        </tr>
+
+                        <!-- Contacto 4 -->
+                        <tr data-id="104" data-segment="cliente" data-name="Andrés Navarro" data-role="Director General" data-company="Constructora Alfa" data-phone="+52 999 887 6655" data-email="anavarro@constructoraalfa.mx" data-channel="WhatsApp" data-stage="Cierre Ganado" data-value="30000" data-tags="#ClienteActivo,#PlanAnual" data-notes="Suscripción anual activa. Renovación en noviembre.">
+                            <td class="col-check"><input type="checkbox" class="row-checkbox"></td>
+                            <td>
+                                <div class="contact-cell">
+                                    <span class="contact-avatar wa">AN</span>
+                                    <div>
+                                        <strong class="contact-name">Andrés Navarro</strong>
+                                        <span class="contact-role">Director General</span>
+                                    </div>
+                                </div>
+                            </td>
+                            <td><strong>Constructora Alfa</strong></td>
+                            <td><a href="chats.html" class="phone-link">+52 999 887 6655</a></td>
+                            <td>anavarro@constructoraalfa.mx</td>
+                            <td><span class="channel-tag wa">WhatsApp</span></td>
+                            <td><span class="stage-pill green">✔ Cliente Activo</span></td>
+                            <td>
+                                <div class="table-tags">
+                                    <span class="tag">#PlanAnual</span>
+                                </div>
+                            </td>
+                            <td class="col-actions">
+                                <button type="button" class="btn-table-action btn-edit-contact" title="Ver ficha completa">✏️</button>
+                                <a href="chats.html" class="btn-table-action" title="Abrir chat">💬</a>
+                            </td>
+                        </tr>
+
+                        <!-- Contacto 5 -->
+                        <tr data-id="105" data-segment="prospecto" data-name="Roberto Sánchez" data-role="CEO & Fundador" data-company="Agencia Impulso" data-phone="+52 999 554 3322" data-email="roberto@agenciaimpulso.com" data-channel="WhatsApp" data-stage="Propuesta Enviada" data-value="42000" data-tags="#Migración,#VIP" data-notes="Migrando desde otro CRM. Alto volumen de mensajes.">
+                            <td class="col-check"><input type="checkbox" class="row-checkbox"></td>
+                            <td>
+                                <div class="contact-cell">
+                                    <span class="contact-avatar wa">RS</span>
+                                    <div>
+                                        <strong class="contact-name">Roberto Sánchez</strong>
+                                        <span class="contact-role">CEO & Fundador</span>
+                                    </div>
+                                </div>
+                            </td>
+                            <td><strong>Agencia Impulso</strong></td>
+                            <td><a href="chats.html" class="phone-link">+52 999 554 3322</a></td>
+                            <td>roberto@agenciaimpulso.com</td>
+                            <td><span class="channel-tag wa">WhatsApp</span></td>
+                            <td><span class="stage-pill amber">Propuesta Enviada</span></td>
+                            <td>
+                                <div class="table-tags">
+                                    <span class="tag">#Migración</span>
+                                </div>
+                            </td>
+                            <td class="col-actions">
+                                <button type="button" class="btn-table-action btn-edit-contact" title="Ver ficha completa">✏️</button>
+                                <a href="chats.html" class="btn-table-action" title="Abrir chat">💬</a>
+                            </td>
+                        </tr>
+
+                        <!-- Contacto 6 -->
+                        <tr data-id="106" data-segment="cliente" data-name="Valeria Cruz" data-role="Coordinadora Académica" data-company="Academia Digital" data-phone="+52 442 112 2334" data-email="vcruz@academiadigital.edu" data-channel="Instagram" data-stage="Cierre Ganado" data-value="20000" data-tags="#Educación,#ClienteActivo" data-notes="Usa agente de IA para inscripciones de cursos online.">
+                            <td class="col-check"><input type="checkbox" class="row-checkbox"></td>
+                            <td>
+                                <div class="contact-cell">
+                                    <span class="contact-avatar ig">VC</span>
+                                    <div>
+                                        <strong class="contact-name">Valeria Cruz</strong>
+                                        <span class="contact-role">Coordinadora Académica</span>
+                                    </div>
+                                </div>
+                            </td>
+                            <td><strong>Academia Digital</strong></td>
+                            <td><a href="chats.html" class="phone-link">+52 442 112 2334</a></td>
+                            <td>vcruz@academiadigital.edu</td>
+                            <td><span class="channel-tag ig">Instagram</span></td>
+                            <td><span class="stage-pill green">✔ Cliente Activo</span></td>
+                            <td>
+                                <div class="table-tags">
+                                    <span class="tag">#Educación</span>
+                                </div>
+                            </td>
+                            <td class="col-actions">
+                                <button type="button" class="btn-table-action btn-edit-contact" title="Ver ficha completa">✏️</button>
+                                <a href="chats.html" class="btn-table-action" title="Abrir chat">💬</a>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <!-- =====================================================================
+         4. FICHA LATERAL DESLIZANTE DEL CONTACTO (EDICIÓN COMPLETA)
+         ===================================================================== -->
+    <div class="drawer-overlay" id="contact-drawer" hidden>
+        <div class="contact-drawer-panel">
+            <div class="drawer-header">
+                <button type="button" id="btn-close-contact-drawer" class="btn-back">← Volver a contactos</button>
+                <span class="drawer-lead-id" id="drawer-contact-id">ID #101</span>
+            </div>
+
+            <div class="drawer-profile-banner">
+                <div class="drawer-big-avatar" id="drawer-avatar">CM</div>
+                <div>
+                    <h2 id="drawer-contact-title">Carlos Mendoza</h2>
+                    <p id="drawer-contact-subtitle">Grupo Logístico Sur</p>
+                </div>
+            </div>
+
+            <form id="form-edit-contact" class="drawer-form-scroll">
+                <div class="drawer-section">
+                    <h4>Información de Contacto</h4>
+                    <label class="field-group">
+                        <span>Nombre completo</span>
+                        <input type="text" id="edit-name" required>
+                    </label>
+                    <label class="field-group">
+                        <span>Empresa / Organización</span>
+                        <input type="text" id="edit-company" required>
+                    </label>
+                    <label class="field-group">
+                        <span>Teléfono / WhatsApp</span>
+                        <input type="text" id="edit-phone" required>
+                    </label>
+                    <label class="field-group">
+                        <span>Correo electrónico</span>
+                        <input type="email" id="edit-email" required>
+                    </label>
+                </div>
+
+                <div class="drawer-section">
+                    <h4>Segmentación y Valor CRM</h4>
+                    <label class="field-group">
+                        <span>Tipo de registro</span>
+                        <select id="edit-segment">
+                            <option value="prospecto">Prospecto IA</option>
+                            <option value="cliente">Cliente Activo</option>
+                        </select>
+                    </label>
+                    <label class="field-group">
+                        <span>Etapa vinculada en Embudo</span>
+                        <select id="edit-stage">
+                            <option value="entrantes">Prospectos entrantes</option>
+                            <option value="contacto">Contacto Inicial (IA)</option>
+                            <option value="propuesta">Propuesta Enviada</option>
+                            <option value="ganado">Cierre Ganado</option>
+                        </select>
+                    </label>
+                    <label class="field-group">
+                        <span>Valor de cuenta ($ MXN)</span>
+                        <input type="number" id="edit-value">
+                    </label>
+                    <label class="field-group">
+                        <span>Etiquetas (separadas por coma)</span>
+                        <input type="text" id="edit-tags" placeholder="#VIP, #Anual">
+                    </label>
+                    <label class="field-group">
+                        <span>Notas internas</span>
+                        <textarea id="edit-notes" rows="3"></textarea>
+                    </label>
+                </div>
+
+                <div class="drawer-section" id="contact-tasks-section">
+                    <h4>Tareas de Seguimiento</h4>
+                    <div class="drawer-task-add-row">
+                        <input type="text" id="contact-task-input" placeholder="Nueva tarea de seguimiento...">
+                        <button type="button" id="btn-add-contact-task" class="btn-secondary">+</button>
+                    </div>
+                    <ul class="drawer-tasks-list" id="contact-tasks-list"></ul>
+                </div>
+
+                <div class="drawer-footer-actions">
+                    <button type="submit" class="btn-primary-crm full-width">Guardar Cambios</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         5. MODAL PARA AGREGAR NUEVO CONTACTO
+         ===================================================================== -->
+    <div class="modal-overlay" id="modal-new-contact" hidden>
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2>Agregar Nuevo Contacto</h2>
+                <button type="button" id="btn-close-contact-modal" class="btn-close">✕</button>
+            </div>
+            <form id="form-new-contact" class="modal-form">
+                <div class="form-row">
+                    <label>
+                        Nombre completo
+                        <input type="text" id="new-c-name" placeholder="Ej. Mariana López" required>
+                    </label>
+                    <label>
+                        Cargo / Puesto
+                        <input type="text" id="new-c-role" placeholder="Ej. Directora de Ventas">
+                    </label>
+                </div>
+                <label>
+                    Empresa
+                    <input type="text" id="new-c-company" placeholder="Ej. Grupo Comercial del Norte" required>
+                </label>
+                <div class="form-row">
+                    <label>
+                        Teléfono / WhatsApp
+                        <input type="text" id="new-c-phone" placeholder="+52 999 000 0000" required>
+                    </label>
+                    <label>
+                        Correo electrónico
+                        <input type="email" id="new-c-email" placeholder="mariana@empresa.com" required>
+                    </label>
+                </div>
+                <div class="form-row">
+                    <label>
+                        Canal principal
+                        <select id="new-c-channel">
+                            <option value="WhatsApp">WhatsApp</option>
+                            <option value="Instagram">Instagram</option>
+                            <option value="Messenger">Messenger</option>
+                            <option value="TikTok">TikTok</option>
+                        </select>
+                    </label>
+                    <label>
+                        Segmento
+                        <select id="new-c-segment">
+                            <option value="prospecto">Prospecto IA</option>
+                            <option value="cliente">Cliente Activo</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" id="btn-cancel-contact-modal" class="btn-secondary">Cancelar</button>
+                    <button type="submit" class="btn-primary-crm">Crear Contacto</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         6. MODAL PARA IMPORTAR CONTACTOS POR CSV (contenido dinámico vía JS/textContent)
+         ===================================================================== -->
+    <div class="modal-overlay" id="modal-import-csv" hidden>
+        <div class="modal-box import-modal-box" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
+            <div class="modal-header">
+                <h2 id="import-modal-title">Importar contactos desde CSV</h2>
+                <button type="button" id="btn-close-import-modal" class="btn-close" aria-label="Cerrar">✕</button>
+            </div>
+
+            <!-- Paso 1: seleccionar archivo -->
+            <section id="import-step-upload">
+                <div class="import-dropzone" id="import-dropzone" role="button" tabindex="0" aria-label="Arrastra un archivo CSV aquí o haz clic para seleccionarlo">
+                    <span class="import-drop-icon" aria-hidden="true">📄</span>
+                    <strong>Arrastra tu archivo .csv aquí</strong>
+                    <span class="import-drop-hint">o haz clic para seleccionarlo (máx. 5 MB · UTF-8)</span>
+                    <input type="file" id="import-file-input" accept=".csv,text/csv" hidden>
+                </div>
+                <p class="import-help">Se detectan automáticamente las columnas Nombre, Empresa, Teléfono, Correo, Canal y Etiquetas. Podrás ajustar el mapeo antes de guardar.</p>
+            </section>
+
+            <!-- Paso 2: mapeo, vista previa y validación -->
+            <section id="import-step-map" hidden>
+                <p class="import-file-info" id="import-file-info"></p>
+                <div class="import-preview-wrap" id="import-preview-wrap"></div>
+                <div class="import-summary" id="import-validation-summary" aria-live="polite"></div>
+                <div class="import-issues" id="import-issues"></div>
+            </section>
+
+            <!-- Paso 3: resultado -->
+            <section id="import-step-done" hidden>
+                <div class="import-result" id="import-result" aria-live="polite"></div>
+            </section>
+
+            <div class="modal-actions">
+                <button type="button" id="btn-import-back" class="btn-secondary" hidden>← Cambiar archivo</button>
+                <button type="button" id="btn-import-cancel" class="btn-secondary">Cancelar</button>
+                <button type="button" id="btn-import-confirm" class="btn-primary-crm" hidden disabled>Importar contactos</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="crmUI.js"></script>
+    <script src="crmStore.js"></script>
+    <script src="nav.js"></script>
+    <script src="auth-guard.js"></script>
+    <script src="aiService.js"></script>
+    <script src="contacts.js"></script>
+    <script src="copilot-widget.js"></script>
+</body>
+</html>

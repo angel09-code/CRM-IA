@@ -1,0 +1,855 @@
+/* =====================================================================
+   CRM INTELIGENTE - ESTILOS DE AGENTES IA Y SALESBOTS (ai-agents.css)
+   Complementa las variables, barra lateral y modales de pipeline.css
+   ===================================================================== */
+
+.page-heading {
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: var(--brand-dark);
+    letter-spacing: -0.4px;
+}
+
+.bot-live-badge {
+    background: var(--sem-success-bg);
+    color: var(--sem-success-text);
+    border: 1px solid var(--sem-success-border);
+    padding: 5px 12px;
+    border-radius: 50px;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.bot-live-badge.paused {
+    background: var(--sem-hot-bg);
+    color: var(--sem-hot-text);
+    border-color: var(--sem-hot-border);
+}
+
+/* =====================================================================
+   1. ESPACIO DE TRABAJO PRINCIPAL
+   ===================================================================== */
+.agents-workspace {
+    flex: 1;
+    padding: 26px 32px 92px;
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    max-width: 1280px;
+    width: 100%;
+}
+
+.section-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+}
+
+.section-header-row h2 {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--brand-dark);
+    margin-bottom: 3px;
+}
+
+.section-header-row p {
+    font-size: 0.88rem;
+    color: var(--text-muted);
+}
+
+/* =====================================================================
+   2. TARJETAS DE AGENTES ESPECIALIZADOS
+   ===================================================================== */
+.agents-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+}
+
+.agent-card {
+    background: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+    transition: transform 160ms var(--ease-standard), border-color 160ms var(--ease-standard), box-shadow 160ms var(--ease-standard);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.agent-card:hover {
+    transform: translateY(-1px);
+    border-color: var(--border-default);
+    box-shadow: var(--shadow-md);
+}
+
+.agent-card.active {
+    border-color: var(--brand-primary);
+    background: linear-gradient(180deg, var(--bg-card) 0%, var(--bg-column) 100%);
+    box-shadow: 0 10px 25px rgba(var(--accent-rgb), 0.12);
+}
+
+.agent-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.agent-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    font-size: 1.35rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.agent-icon.purple { background: var(--sem-ai-bg); color: var(--sem-ai-text); }
+.agent-icon.pink { background: var(--sem-ai-bg); color: var(--sem-ai-text); }
+.agent-icon.green { background: var(--sem-success-bg); color: var(--sem-success-text); }
+
+/* Interruptor Switch */
+.mini-switch {
+    position: relative;
+    display: inline-block;
+    width: 44px;
+    height: 24px;
+}
+
+.mini-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background-color: var(--border);
+    border-radius: 34px;
+    transition: 0.25s;
+}
+
+.slider::before {
+    position: absolute;
+    content: "";
+    height: 18px;
+    width: 18px;
+    left: 3px;
+    bottom: 3px;
+    background-color: var(--bg-card);
+    border-radius: 50%;
+    transition: 0.25s;
+}
+
+.mini-switch input:checked + .slider {
+    background-color: var(--accent-green);
+}
+
+.mini-switch input:checked + .slider::before {
+    transform: translateX(20px);
+}
+
+.mini-switch input:disabled + .slider {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.agent-card h3 {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--brand-dark);
+    line-height: 1.3;
+}
+
+.agent-card p {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.48;
+    flex: 1;
+}
+
+.agent-metrics {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 12px;
+    border-top: 1px solid var(--bg-column);
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: var(--brand-dark);
+}
+
+/* =====================================================================
+   3. CONSTRUCTOR VISUAL DE FLUJO (SALESBOT FLOW CANVAS)
+   ===================================================================== */
+.flow-builder-section {
+    background: var(--bg-white);
+    border: 1px solid var(--border-light);
+    border-radius: 20px;
+    padding: 26px;
+    box-shadow: var(--shadow-sm);
+}
+
+.flow-canvas {
+    background-color: var(--bg-column);
+    background-image: radial-gradient(var(--border) 1px, transparent 1px);
+    background-size: 20px 20px;
+    border: 1px solid var(--border-light);
+    border-radius: 16px;
+    padding: 32px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.flow-node {
+    width: 100%;
+    max-width: 620px;
+    background: var(--bg-white);
+    border: 1px solid var(--border-light);
+    border-radius: 16px;
+    padding: 18px 22px;
+    box-shadow: var(--shadow-sm);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.flow-node:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+}
+
+.trigger-node { border-left: 5px solid #3b82f6; }
+.action-node { border-left: 5px solid var(--accent); }
+.condition-node { border-left: 5px solid #f59e0b; }
+.crm-node { border-left: 5px solid var(--green); }
+
+.node-badge {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    padding: 3px 10px;
+    border-radius: 6px;
+    margin-bottom: 8px;
+}
+
+.node-badge.blue { background: var(--sem-cold-bg); color: var(--sem-cold-text); }
+.node-badge.purple { background: var(--sem-ai-bg); color: var(--sem-ai-text); }
+.node-badge.amber { background: var(--sem-hot-bg); color: var(--sem-hot-text); }
+.node-badge.green { background: var(--sem-success-bg); color: var(--sem-success-text); }
+
+.flow-node h4 {
+    font-size: 0.98rem;
+    font-weight: 800;
+    color: var(--brand-dark);
+    margin-bottom: 6px;
+}
+
+.flow-node p {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.45;
+}
+
+.node-prompt-box {
+    margin-top: 10px;
+    background: var(--bg-soft-lilac);
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--brand-dark);
+    line-height: 1.45;
+    outline: none;
+}
+
+.node-prompt-box:focus {
+    background: var(--bg-white);
+    border-style: solid;
+    border-color: var(--brand-primary);
+}
+
+.node-prompt-box[contenteditable="false"] {
+    cursor: default;
+    border-style: solid;
+    border-color: var(--border-light);
+    background: var(--bg-column);
+}
+
+.flow-connector {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--text-secondary);
+    padding: 6px 0;
+    user-select: none;
+}
+
+/* =====================================================================
+   4. TABLA DE REGLAS POR PALABRA CLAVE
+   ===================================================================== */
+.table-card {
+    background: var(--bg-white);
+    border: 1px solid var(--border-light);
+    border-radius: 18px;
+    box-shadow: var(--shadow-sm);
+    overflow-x: auto;
+}
+
+.crm-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    min-width: 780px;
+}
+
+.crm-table thead {
+    background: var(--bg-column);
+    border-bottom: 1px solid var(--border-light);
+}
+
+.crm-table th {
+    padding: 14px 18px;
+    font-size: 0.74rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+}
+
+.crm-table td {
+    padding: 14px 18px;
+    font-size: 0.88rem;
+    border-bottom: 1px solid var(--bg-column);
+    vertical-align: middle;
+}
+
+.crm-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.status-dot-text.active {
+    color: var(--sem-success-text);
+    font-weight: 700;
+    font-size: 0.82rem;
+    white-space: nowrap;
+}
+
+.btn-delete-rule {
+    background: var(--surface-subtle);
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    padding: 6px 10px;
+    cursor: pointer;
+    transition: background-color 140ms var(--ease-standard), border-color 140ms var(--ease-standard);
+}
+
+.btn-delete-rule:hover {
+    background: var(--sem-danger-bg);
+    border-color: var(--sem-danger-border);
+}
+
+.qr-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.btn-edit-qr {
+    background: var(--bg-column);
+    border: 1px solid var(--border-light);
+    border-radius: 8px;
+    padding: 6px 10px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+
+.btn-edit-qr:hover {
+    background: var(--bg-soft-lilac);
+    border-color: var(--border);
+}
+
+.quick-reply-badge {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.2);
+    color: #fef08a;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+}
+
+/* =====================================================================
+   4A-BIS. PERSONALIDAD Y TONO DEL AGENTE
+   ===================================================================== */
+.personality-section {
+    background: var(--bg-white);
+    border: 1px solid var(--border-light);
+    border-radius: 20px;
+    padding: 26px;
+    box-shadow: var(--shadow-sm);
+}
+
+.personality-card {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.personality-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+}
+
+.personality-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--brand-dark);
+}
+
+.personality-field small {
+    font-weight: 500;
+    color: var(--text-muted);
+}
+
+.personality-select,
+.personality-textarea {
+    width: 100%;
+    padding: 11px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--bg-column);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 0.9rem;
+    outline: none;
+    transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.personality-textarea {
+    min-height: 86px;
+    line-height: 1.5;
+    resize: vertical;
+}
+
+.personality-select:focus,
+.personality-textarea:focus {
+    background: var(--bg-white);
+    border-color: var(--brand-primary);
+    box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.12);
+}
+
+.personality-select:disabled,
+.personality-textarea:read-only {
+    opacity: 0.72;
+    cursor: not-allowed;
+}
+
+.personality-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.handoff-req-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 10px;
+}
+
+.handoff-req-check {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--bg-soft-lilac);
+    color: var(--brand-dark);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.handoff-req-check:hover {
+    border-color: var(--brand-primary);
+}
+
+.handoff-req-check input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--brand-primary);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+@media (max-width: 900px) {
+    .personality-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* =====================================================================
+   4B. BASE DE CONOCIMIENTO DE LA EMPRESA
+   ===================================================================== */
+.knowledge-base-section {
+    background: var(--bg-white);
+    border: 1px solid var(--border-light);
+    border-radius: 20px;
+    padding: 26px;
+    box-shadow: var(--shadow-sm);
+}
+
+.kb-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.kb-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.kb-textarea {
+    width: 100%;
+    min-height: 220px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--bg-column);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 0.92rem;
+    line-height: 1.55;
+    resize: vertical;
+    outline: none;
+    transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.kb-textarea:focus {
+    background: var(--bg-white);
+    border-color: var(--brand-primary);
+    box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.12);
+}
+
+.kb-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.kb-char-counter {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.kb-char-counter.near-limit {
+    color: var(--sem-hot-text);
+}
+
+.kb-char-counter.at-limit {
+    color: var(--sem-danger-text);
+}
+
+/* =====================================================================
+   5. SIMULADOR EN VIVO DEL BOT (SANDBOX DRAWER)
+   ===================================================================== */
+.sandbox-panel {
+    width: 100%;
+    max-width: 480px;
+    height: 100vh;
+    background: var(--surface-elevated);
+    display: flex;
+    flex-direction: column;
+    box-shadow: var(--shadow-lg);
+    animation: slideIn 240ms var(--ease-out-expo);
+}
+
+.sandbox-panel .drawer-header {
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--border-light);
+}
+
+.sandbox-info-banner {
+    background: var(--bg-soft-lilac);
+    border-bottom: 1px solid var(--bg-column);
+    padding: 14px 22px;
+}
+
+.sandbox-info-banner strong {
+    display: block;
+    font-size: 0.88rem;
+    color: var(--brand-dark);
+    margin-bottom: 3px;
+}
+
+.sandbox-info-banner p {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    line-height: 1.4;
+}
+
+.sandbox-chat-box {
+    flex: 1;
+    padding: 20px;
+    background: var(--bg-column);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.msg-bubble {
+    max-width: 82%;
+    padding: 12px 15px;
+    border-radius: 16px;
+    font-size: 0.88rem;
+    line-height: 1.45;
+    box-shadow: 0 2px 6px rgba(var(--shadow-rgb), 0.05);
+}
+
+.msg-bubble.ai-bot {
+    align-self: flex-start;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent) 100%);
+    color: var(--btn-primary-text);
+    border-bottom-left-radius: 4px;
+}
+
+.msg-bubble.user-test {
+    align-self: flex-end;
+    background: var(--bg-white);
+    color: var(--text-main);
+    border: 1px solid var(--border-light);
+    border-bottom-right-radius: 4px;
+}
+
+.msg-sender-tag {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 800;
+    opacity: 0.88;
+    margin-bottom: 4px;
+}
+
+.sandbox-telemetry {
+    background: var(--surface-subtle);
+    color: var(--text-main);
+    border-top: 1px solid var(--border-subtle);
+    padding: 10px 20px;
+    font-size: 0.78rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.sandbox-telemetry strong {
+    color: var(--sem-success-text);
+}
+
+.sandbox-input-row {
+    padding: 14px 20px 92px;
+    background: var(--bg-white);
+    border-top: 1px solid var(--border-light);
+    display: flex;
+    gap: 10px;
+}
+
+.sandbox-input-row input {
+    flex: 1;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    font-size: 0.9rem;
+    outline: none;
+}
+
+.sandbox-input-row input:focus {
+    border-color: var(--brand-primary);
+}
+
+/* =====================================================================
+   6. RESPONSIVE
+   ===================================================================== */
+@media (max-width: 1024px) {
+    .agents-cards-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 768px) {
+    .agents-workspace {
+        padding: 18px 16px 40px;
+    }
+    .sandbox-panel {
+        max-width: 100%;
+    }
+    .agent-real-pipeline {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .real-step-arrow {
+        transform: rotate(90deg);
+        align-self: center;
+    }
+}
+
+/* =====================================================================
+   7. TARJETA ÚNICA, INDICADOR DE CAMBIOS Y MODO OSCURO
+   ===================================================================== */
+.agents-cards-grid.single-agent {
+    grid-template-columns: 1fr;
+}
+
+.agent-card-title-group {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    min-width: 0;
+}
+
+.agent-card-title-group h3 {
+    margin-bottom: 4px;
+}
+
+.agent-card-title-group p {
+    margin-bottom: 0;
+    max-width: 760px;
+}
+
+.agent-real-pipeline {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border-light);
+}
+
+.real-step-item {
+    flex: 1;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--bg-column);
+    border: 1px solid var(--border-light);
+    min-width: 0;
+}
+
+.real-step-item > .real-step-num {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--brand-primary);
+    color: var(--btn-primary-text);
+    font-size: 0.74rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+    line-height: 1;
+}
+
+.real-step-item strong {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--brand-dark);
+    margin-bottom: 2px;
+}
+
+.real-step-item > div > span {
+    display: block;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    line-height: 1.35;
+}
+
+.real-step-arrow {
+    color: var(--text-muted);
+    font-weight: 800;
+    flex-shrink: 0;
+}
+
+.footer-meta-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.unsaved-indicator {
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: var(--sem-hot-text);
+    background: var(--sem-hot-bg);
+    border: 1px solid var(--sem-hot-border);
+    padding: 3px 10px;
+    border-radius: 20px;
+    white-space: nowrap;
+}
+
+.agents-readonly-banner {
+    background: var(--sem-note-bg, var(--sem-warm-bg));
+    border: 1px solid var(--sem-note-border, var(--sem-warm-border));
+    color: var(--sem-note-text, var(--text-main));
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    margin-bottom: 14px;
+}
+
+.agents-empty-cell {
+    text-align: center;
+    color: var(--text-muted);
+    padding: 20px 12px;
+}
+
+.agents-readonly-label {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.kb-textarea[readonly],
+.personality-textarea[readonly] {
+    background: var(--bg-column);
+}
+
+.sandbox-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sandbox-reset-btn {
+    padding: 5px 10px;
+    font-size: 0.74rem;
+}

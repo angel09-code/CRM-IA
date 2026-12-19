@@ -1,0 +1,861 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+/* =====================================================================
+   CRM INTELIGENTE — IDENTIDAD VISUAL "PIEDRA CÁLIDA" (theme.css)
+   Arquitectura de 5 superficies · Tokens semánticos duales · Claro/Oscuro
+   Debe cargarse DESPUÉS de las demás hojas de estilo de cada página.
+   El atributo data-theme lo fija theme.js (head, antes del primer render).
+   ===================================================================== */
+
+/* ---------------------------------------------------------------------
+   1. VARIABLES — MODO CLARO (por defecto) Y OSCURO
+   --------------------------------------------------------------------- */
+:root,
+[data-theme="light"] {
+    /* Layout compartido */
+    --rail-width: 220px;
+
+    /* Arquitectura de 5 superficies */
+    --surface-canvas: #F9F8F6;
+    --surface-rail: #F1EFEA;
+    --surface-subtle: #F3F1EC;
+    --surface-card: #FFFFFF;
+    --surface-elevated: #FFFFFF;
+    --surface-hover: #ECE9E2;
+
+    /* Alias retroactivos de superficies */
+    --bg-app: var(--surface-canvas);
+    --bg-rail: var(--surface-rail);
+    --bg-rail-hover: var(--surface-hover);
+    --bg-column: var(--surface-subtle);
+    --bg-soft-lilac: var(--surface-subtle);
+    --bg-card-lilac: var(--surface-subtle);
+    --bg-white: var(--surface-card);
+    --bg-card: var(--surface-card);
+    --glass-bg: rgba(249, 248, 246, 0.92);
+
+    /* Texto */
+    --text-main: #1C1917;
+    --text-secondary: #57534E;
+    --text-tertiary: #78716C;
+    --text-muted: var(--text-secondary);
+    --brand-dark: #1C1917;
+    --brand-dark-hover: #0C0A09;
+
+    /* Bordes de precisión */
+    --border-subtle: rgba(28, 25, 23, 0.08);
+    --border-default: rgba(28, 25, 23, 0.14);
+    --border-focus: #292524;
+
+    /* Alias retroactivos de bordes */
+    --border-light: var(--border-subtle);
+    --border: var(--border-default);
+    --border-strong: var(--border-focus);
+    --brand-primary: #292524;
+    --accent: #292524;
+    --accent-rgb: 41, 37, 36;
+    --shadow-rgb: 28, 25, 23;
+
+    /* Luz superior (profundidad sutil) */
+    --inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+
+    /* Botón 3D principal (firma táctil reservada a CTAs primarios) */
+    --btn-primary-bg: #292524;
+    --btn-primary-hover: #44403C;
+    --btn-primary-text: #FAFAF9;
+    --btn-primary-edge: #0C0A09;
+    --on-solid-rgb: 250, 250, 249;
+
+    /* Botón secundario (plano de precisión) */
+    --btn-secondary-bg: #FFFFFF;
+    --btn-secondary-hover: #F3F1EC;
+    --btn-secondary-text: #292524;
+    --btn-secondary-border: rgba(28, 25, 23, 0.14);
+    --btn-secondary-edge: #B8B0A4;
+
+    /* Indicador activo del menú lateral */
+    --rail-active-bg: #FFFFFF;
+    --rail-active-text: #1C1917;
+    --rail-active-bar: #1C1917;
+
+    /* Verde exclusivo: Cierre Ganado / Pagado / WhatsApp */
+    --green: #16A34A;
+    --accent-green: #16A34A;
+    --green-edge: #14532D;
+
+    /* Tokens semánticos duales (Modo Claro) */
+    --sem-hot-bg: #FEF3C7;
+    --sem-hot-text: #9A3412;
+    --sem-hot-border: #FCD34D;
+
+    --sem-warm-bg: #F3F1EC;
+    --sem-warm-text: #44403C;
+    --sem-warm-border: #D6D1C8;
+
+    --sem-cold-bg: #EFF6FF;
+    --sem-cold-text: #1E40AF;
+    --sem-cold-border: #BFDBFE;
+
+    --sem-success-bg: #ECFDF5;
+    --sem-success-text: #065F46;
+    --sem-success-border: #A7F3D0;
+
+    --sem-danger-bg: #FEF2F2;
+    --sem-danger-text: #B91C1C;
+    --sem-danger-border: #FECACA;
+
+    --sem-ai-bg: #F5F3FF;
+    --sem-ai-text: #5B21B6;
+    --sem-ai-border: #DDD6FE;
+
+    --sem-note-bg: #FEFCE8;
+    --sem-note-text: #713F12;
+    --sem-note-border: #FDE047;
+
+    /* Skeletons de carga */
+    --skeleton-base: #EAE6DF;
+    --skeleton-shine: #F5F2EC;
+
+    /* Sombras calibradas */
+    --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.04), 0 0 0 1px rgba(28, 25, 23, 0.04);
+    --shadow-md: 0 4px 12px rgba(28, 25, 23, 0.07), 0 1px 3px rgba(28, 25, 23, 0.05);
+    --shadow-lg: 0 20px 44px rgba(28, 25, 23, 0.14), 0 4px 12px rgba(28, 25, 23, 0.06);
+
+    /* Tokens de movimiento */
+    --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+    --ease-snap: cubic-bezier(0.34, 1.4, 0.64, 1);
+    --dur-fast: 140ms;
+    --dur-base: 200ms;
+    --dur-panel: 240ms;
+
+    /* Landing */
+    --bg-hero-gradient: linear-gradient(180deg, #F3F1EC 0%, #F9F8F6 100%);
+    --cta-green-grad: linear-gradient(135deg, #16A34A 0%, #16A34A 100%);
+    --cta-pink-grad: linear-gradient(135deg, #292524 0%, #292524 100%);
+    --highlight-lime: #EAE6DF;
+
+    --font-ui: 'Plus Jakarta Sans', sans-serif;
+}
+
+[data-theme="dark"] {
+    /* Arquitectura de 5 superficies (Modo Oscuro) */
+    --surface-canvas: #11100F;
+    --surface-rail: #161514;
+    --surface-subtle: #1C1A18;
+    --surface-card: #211F1D;
+    --surface-elevated: #2A2724;
+    --surface-hover: #262320;
+
+    /* Alias retroactivos de superficies */
+    --bg-app: var(--surface-canvas);
+    --bg-rail: var(--surface-rail);
+    --bg-rail-hover: var(--surface-hover);
+    --bg-column: var(--surface-subtle);
+    --bg-soft-lilac: var(--surface-subtle);
+    --bg-card-lilac: var(--surface-subtle);
+    --bg-white: var(--surface-card);
+    --bg-card: var(--surface-card);
+    --glass-bg: rgba(17, 16, 15, 0.92);
+
+    /* Texto */
+    --text-main: #F5F5F4;
+    --text-secondary: #A8A29E;
+    --text-tertiary: #78716C;
+    --text-muted: var(--text-secondary);
+    --brand-dark: #F5F5F4;
+    --brand-dark-hover: #FFFFFF;
+
+    /* Bordes de precisión */
+    --border-subtle: rgba(255, 255, 255, 0.07);
+    --border-default: rgba(255, 255, 255, 0.12);
+    --border-focus: #E7E5E4;
+
+    /* Alias retroactivos de bordes */
+    --border-light: var(--border-subtle);
+    --border: var(--border-default);
+    --border-strong: var(--border-focus);
+    --brand-primary: #F5F5F4;
+    --accent: #F5F5F4;
+    --accent-rgb: 245, 245, 244;
+    --shadow-rgb: 0, 0, 0;
+
+    /* Luz superior (micro-bisel en Modo Oscuro) */
+    --inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+
+    /* Botón 3D principal */
+    --btn-primary-bg: #F5F5F4;
+    --btn-primary-hover: #FFFFFF;
+    --btn-primary-text: #1C1917;
+    --btn-primary-edge: #A8A29E;
+    --on-solid-rgb: 28, 25, 23;
+
+    /* Botón secundario */
+    --btn-secondary-bg: #24211E;
+    --btn-secondary-hover: #2E2A26;
+    --btn-secondary-text: #F5F5F4;
+    --btn-secondary-border: rgba(255, 255, 255, 0.12);
+    --btn-secondary-edge: #0C0A09;
+
+    /* Indicador activo del menú lateral */
+    --rail-active-bg: #262320;
+    --rail-active-text: #FFFFFF;
+    --rail-active-bar: #F5F5F4;
+
+    /* Verde exclusivo */
+    --green: #22C55E;
+    --accent-green: #22C55E;
+    --green-edge: #15803D;
+
+    /* Tokens semánticos duales (Modo Oscuro — sin parches pastel) */
+    --sem-hot-bg: rgba(245, 158, 11, 0.14);
+    --sem-hot-text: #FCD34D;
+    --sem-hot-border: rgba(245, 158, 11, 0.28);
+
+    --sem-warm-bg: rgba(168, 162, 158, 0.14);
+    --sem-warm-text: #D6D3D1;
+    --sem-warm-border: rgba(168, 162, 158, 0.24);
+
+    --sem-cold-bg: rgba(59, 130, 246, 0.14);
+    --sem-cold-text: #93C5FD;
+    --sem-cold-border: rgba(59, 130, 246, 0.28);
+
+    --sem-success-bg: rgba(34, 197, 94, 0.14);
+    --sem-success-text: #86EFAC;
+    --sem-success-border: rgba(34, 197, 94, 0.28);
+
+    --sem-danger-bg: rgba(239, 68, 68, 0.14);
+    --sem-danger-text: #FCA5A5;
+    --sem-danger-border: rgba(239, 68, 68, 0.30);
+
+    --sem-ai-bg: rgba(139, 92, 246, 0.15);
+    --sem-ai-text: #C4B5FD;
+    --sem-ai-border: rgba(139, 92, 246, 0.30);
+
+    --sem-note-bg: rgba(234, 179, 8, 0.12);
+    --sem-note-text: #FEF08A;
+    --sem-note-border: rgba(234, 179, 8, 0.28);
+
+    /* Skeletons de carga */
+    --skeleton-base: #262320;
+    --skeleton-shine: #332F2B;
+
+    /* Sombras calibradas */
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    --shadow-md: 0 8px 20px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    --shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+
+    /* Landing */
+    --bg-hero-gradient: linear-gradient(180deg, #1C1A18 0%, #11100F 100%);
+    --cta-green-grad: linear-gradient(135deg, #22C55E 0%, #22C55E 100%);
+    --cta-pink-grad: linear-gradient(135deg, #F5F5F4 0%, #F5F5F4 100%);
+    --highlight-lime: #3B3530;
+}
+
+body.rail-collapsed {
+    --rail-width: 64px;
+}
+
+/* ---------------------------------------------------------------------
+   2. BASE GLOBAL: TIPOGRAFÍA, TABULAR-NUMS Y ESQUEMA DE COLOR
+   --------------------------------------------------------------------- */
+html { color-scheme: light; }
+html[data-theme="dark"] { color-scheme: dark; }
+
+html,
+body,
+button,
+input,
+select,
+textarea {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+*:where(:not(code, pre, kbd, samp)) {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+body,
+body.crm-app {
+    background-color: var(--surface-canvas);
+    color: var(--text-main);
+}
+
+/* Números tabulares para alineación exacta en KPIs, embudo, chats y tablas */
+.kpi-value,
+.column-total,
+.deal-value,
+.hot-lead-value,
+.thread-time,
+.msg-time-stamp,
+.ai-score,
+.lead-count,
+.pipeline-bar-value,
+.channel-dist-count,
+.mini-chat-time,
+.kb-char-counter {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Calibración tipográfica empresarial */
+.page-heading,
+.inbox-title-row h1 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.025em;
+}
+
+.kpi-value {
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+}
+
+.dash-card-header h2,
+.config-card h3 {
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+}
+
+.lead-title,
+.contact-name,
+.thread-top strong {
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+}
+
+.kpi-label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: 0.06em;
+    color: var(--text-tertiary);
+}
+
+.tag,
+.thread-time,
+.last-activity {
+    font-weight: 600;
+}
+
+input,
+select,
+textarea {
+    color: var(--text-main);
+    background-color: var(--surface-card);
+    border-color: var(--border-default);
+}
+
+input::placeholder,
+textarea::placeholder {
+    color: var(--text-tertiary);
+    opacity: 0.85;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    border-color: var(--border-focus);
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.12);
+}
+
+:focus-visible {
+    outline: 2px solid var(--border-focus);
+    outline-offset: 2px;
+}
+
+::selection {
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+}
+
+/* ---------------------------------------------------------------------
+   3. BARRA LATERAL PROFESIONAL (220px ↔ 64px COLAPSABLE)
+   --------------------------------------------------------------------- */
+.left-rail {
+    background-color: var(--surface-rail);
+    border-right: 1px solid var(--border-default);
+    box-shadow: none;
+}
+
+.rail-logo {
+    background: transparent;
+    color: var(--text-main);
+    border-bottom: none;
+}
+
+.rail-logo:hover {
+    background-color: var(--surface-hover);
+}
+
+.rail-brand-mark {
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+    border-bottom: 2px solid var(--btn-primary-edge);
+    transition: transform var(--dur-fast) var(--ease-standard);
+}
+
+.rail-logo:active .rail-brand-mark {
+    transform: translateY(1px);
+}
+
+.rail-collapse-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-tertiary);
+    transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard);
+}
+
+.rail-collapse-btn:hover {
+    background: var(--surface-hover);
+    color: var(--text-main);
+    border-color: var(--border-subtle);
+}
+
+.rail-item {
+    color: var(--text-secondary);
+    border: 1px solid transparent;
+    transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard);
+}
+
+.rail-item:hover {
+    background-color: var(--surface-hover);
+    color: var(--text-main);
+}
+
+.rail-item.active {
+    background-color: var(--rail-active-bg);
+    color: var(--rail-active-text);
+    border: 1px solid var(--border-default);
+    box-shadow: inset 3px 0 0 var(--rail-active-bar), var(--shadow-sm);
+}
+
+.rail-badge {
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+    border: none;
+}
+
+.rail-avatar {
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+    border: 1px solid var(--border-default);
+    border-bottom-width: 1px;
+}
+
+.rail-user-name,
+#rail-user-name { color: var(--text-main); }
+.rail-user-role { color: var(--text-tertiary); }
+.rail-logout-btn { color: var(--text-secondary); }
+.rail-logout-btn:hover { color: var(--text-main); background-color: var(--surface-hover); }
+
+/* Tooltip flotante para el rail colapsado */
+.rail-floating-tooltip {
+    position: fixed;
+    z-index: 9500;
+    pointer-events: none;
+    background: var(--surface-elevated);
+    color: var(--text-main);
+    border: 1px solid var(--border-default);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: var(--shadow-md);
+    opacity: 0;
+    transform: translate(-4px, -50%);
+    transition: opacity var(--dur-fast) var(--ease-out-expo), transform var(--dur-fast) var(--ease-out-expo);
+}
+
+.rail-floating-tooltip.is-visible {
+    opacity: 1;
+    transform: translate(0, -50%);
+}
+
+/* ---------------------------------------------------------------------
+   4. BOTONES: 3D SELECTIVO SOLO EN PRIMARIOS · PLANOS EN SECUNDARIOS
+   --------------------------------------------------------------------- */
+.btn-primary-crm,
+.btn-dark,
+.crm-modal-submit,
+.btn-ai-magic,
+.ai-chip-btn.ai-chip-primary {
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+    border: 1px solid var(--btn-primary-bg);
+    border-bottom: 3px solid var(--btn-primary-edge);
+    transition: background-color var(--dur-fast) var(--ease-standard), transform 120ms var(--ease-standard), border-bottom-width 120ms var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard);
+}
+
+.btn-primary-crm:hover,
+.btn-dark:hover,
+.crm-modal-submit:hover:not(:disabled),
+.btn-ai-magic:hover,
+.ai-chip-btn.ai-chip-primary:hover:not(:disabled) {
+    background: var(--btn-primary-hover);
+    color: var(--btn-primary-text);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-md);
+}
+
+.btn-primary-crm:active,
+.btn-dark:active,
+.crm-modal-submit:active:not(:disabled),
+.btn-ai-magic:active,
+.ai-chip-btn.ai-chip-primary:active:not(:disabled) {
+    transform: translateY(2px);
+    border-bottom-width: 1px;
+    box-shadow: none;
+}
+
+/* Botones secundarios y de tabla: planos, limpios y formales (1px) */
+.btn-secondary,
+.btn-outline,
+.btn-outline-pill,
+.btn-hero-secondary,
+.btn-back,
+.btn-table-action,
+.ai-chip-btn,
+.ai-paused-notice-btn,
+.btn-copy-code {
+    background: var(--btn-secondary-bg);
+    color: var(--btn-secondary-text);
+    border: 1px solid var(--btn-secondary-border);
+    border-bottom-width: 1px;
+    box-shadow: var(--shadow-sm);
+    transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+}
+
+.btn-secondary:hover,
+.btn-outline:hover,
+.btn-outline-pill:hover,
+.btn-hero-secondary:hover,
+.btn-back:hover,
+.btn-table-action:hover,
+.ai-chip-btn:hover:not(:disabled),
+.ai-paused-notice-btn:hover:not(:disabled),
+.btn-copy-code:hover {
+    background: var(--btn-secondary-hover);
+    color: var(--btn-secondary-text);
+    border-color: var(--border-focus);
+}
+
+.btn-secondary:active,
+.btn-outline:active,
+.btn-outline-pill:active,
+.btn-hero-secondary:active,
+.btn-back:active,
+.btn-table-action:active,
+.ai-chip-btn:active:not(:disabled),
+.ai-paused-notice-btn:active:not(:disabled),
+.btn-copy-code:active {
+    transform: translateY(1px);
+}
+
+.btn-secondary.active-filter {
+    background: var(--sem-hot-bg);
+    border-color: var(--sem-hot-border);
+    color: var(--sem-hot-text);
+}
+
+/* Botón verde de WhatsApp (acceso externo sutil en Chats, 3D en landing) */
+.crm-wa-btn {
+    background: var(--green);
+    color: #FFFFFF;
+    border: 1px solid var(--green);
+    border-bottom: 3px solid var(--green-edge);
+    transition: filter var(--dur-fast) var(--ease-standard), transform 120ms var(--ease-standard), border-bottom-width 120ms var(--ease-standard);
+}
+
+.crm-wa-btn:hover {
+    background: var(--green);
+    color: #FFFFFF;
+    border-color: var(--green);
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+}
+
+.crm-wa-btn:active {
+    transform: translateY(2px);
+    border-bottom-width: 1px;
+}
+
+.btn-whatsapp-quick {
+    background: var(--sem-success-bg);
+    color: var(--sem-success-text);
+    border: 1px solid var(--sem-success-border);
+    border-bottom-width: 1px;
+    transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard);
+}
+
+.btn-whatsapp-quick:hover:not(:disabled) {
+    background: var(--green);
+    color: #FFFFFF;
+    border-color: var(--green);
+}
+
+.copilot-btn-confirm { border-bottom: 2px solid var(--green-edge); }
+.copilot-btn-confirm:hover:not(:disabled) { background: var(--green); filter: brightness(1.08); }
+
+/* Micro-feedback al guardar */
+.is-saved {
+    background: var(--green) !important;
+    color: #FFFFFF !important;
+    border-color: var(--green) !important;
+}
+
+/* Elementos "pastilla" activos (filtros, tabs, vistas) */
+.filter-chip.active,
+.channel-badge.active,
+.period-btn.active {
+    background: var(--btn-primary-bg);
+    border-color: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+}
+
+.view-btn.active {
+    background: var(--surface-card);
+    color: var(--text-main);
+    box-shadow: var(--shadow-sm);
+}
+
+.add-stage-column {
+    background: var(--surface-subtle);
+    border-color: var(--border-default);
+}
+
+.add-stage-column:hover .add-stage-btn {
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+    border-color: var(--btn-primary-bg);
+}
+
+.link-crm-nav:hover,
+.btn-hero-secondary:hover { color: var(--btn-primary-text); }
+.btn-hero-secondary:hover { background: var(--btn-primary-bg); border-color: var(--btn-primary-bg); }
+
+/* ---------------------------------------------------------------------
+   5. TARJETAS DE LEADS Y CONTENEDORES PASIVOS (LIMPIOS Y FORMALES)
+   --------------------------------------------------------------------- */
+.lead-card {
+    border: 1px solid var(--border-subtle);
+    border-bottom-width: 1px;
+    background: var(--surface-card);
+    box-shadow: var(--shadow-sm);
+    transition: transform 160ms var(--ease-standard), box-shadow 160ms var(--ease-standard), border-color 160ms var(--ease-standard);
+}
+
+.lead-card:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-md);
+    border-color: var(--border-default);
+}
+
+.lead-card.won {
+    border-left: 3px solid var(--green);
+}
+
+.lead-card.dragging { transform: scale(0.97); }
+
+.column-header { border-top-color: var(--border-focus); }
+.column-header.border-blue,
+.column-header.border-purple,
+.column-header.border-amber { border-top-color: var(--border-focus); }
+.column-header.border-green { border-top-color: var(--green); }
+
+/* ---------------------------------------------------------------------
+   6. COPILOTO IA (ESTILO SOBRIO EN RAIL + PANEL 100% OPACO) Y BADGES
+   --------------------------------------------------------------------- */
+.copilot-fab.copilot-rail-btn {
+    background: var(--sem-ai-bg);
+    color: var(--sem-ai-text);
+    border: 1px solid var(--sem-ai-border);
+    border-bottom-width: 1px;
+    box-shadow: none;
+}
+
+.copilot-fab.copilot-rail-btn:hover {
+    background: var(--sem-ai-bg);
+    color: var(--sem-ai-text);
+    border-color: var(--sem-ai-text);
+    transform: none;
+    box-shadow: var(--shadow-sm);
+}
+
+.copilot-fab.copilot-rail-btn:active {
+    transform: translateY(1px);
+    border-bottom-width: 1px;
+}
+
+.copilot-fab.copilot-rail-btn .copilot-fab-label {
+    color: var(--sem-ai-text);
+}
+
+.copilot-fab.copilot-rail-btn .copilot-fab-icon {
+    background: rgba(139, 92, 246, 0.16);
+    color: var(--sem-ai-text);
+}
+
+.copilot-fab.copilot-rail-btn.is-open,
+.copilot-fab.copilot-fab-floating,
+.copilot-fab.copilot-fab-floating.is-open {
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+    border: 1px solid var(--btn-primary-bg);
+}
+
+.copilot-fab.copilot-rail-btn.is-open .copilot-fab-label,
+.copilot-fab.copilot-fab-floating .copilot-fab-label {
+    color: var(--btn-primary-text);
+}
+
+.copilot-fab.copilot-rail-btn.is-open .copilot-fab-icon,
+.copilot-fab.copilot-fab-floating .copilot-fab-icon {
+    background: rgba(var(--on-solid-rgb), 0.16);
+    color: var(--btn-primary-text);
+}
+
+.copilot-panel {
+    background: var(--surface-elevated);
+    box-shadow: var(--shadow-lg);
+    border: 1px solid var(--border-default);
+}
+
+.copilot-action-lead { color: var(--text-main); }
+.copilot-action-summary { color: var(--text-secondary); }
+
+/* Badges semánticos consistentes en Claro y Oscuro */
+.kpi-pill,
+.kpi-pill.status-ok,
+.kpi-delta.positive {
+    background: var(--sem-success-bg);
+    color: var(--sem-success-text);
+    border-color: var(--sem-success-border);
+}
+
+.kpi-pill.status-pending,
+.hot-lead-score {
+    background: var(--sem-hot-bg);
+    color: var(--sem-hot-text);
+    border-color: var(--sem-hot-border);
+}
+
+.kpi-delta.negative {
+    background: var(--sem-danger-bg);
+    color: var(--sem-danger-text);
+}
+
+.system-event,
+.chat-date-divider,
+.navbar,
+.tab-item,
+.date-pill,
+#close-banner { background-color: var(--glass-bg); }
+
+/* ---------------------------------------------------------------------
+   7. MENÚ DE AJUSTES (tabs) — mismo lenguaje que el rail
+   --------------------------------------------------------------------- */
+.settings-sidebar {
+    background: var(--surface-canvas);
+    border-right: 1px solid var(--border-subtle);
+}
+
+.settings-tab {
+    border: 1px solid transparent;
+    color: var(--text-secondary);
+}
+
+.settings-tab:hover {
+    background: var(--surface-hover);
+    color: var(--text-main);
+    border-color: transparent;
+}
+
+.settings-tab.active {
+    background: var(--surface-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-default);
+    box-shadow: inset 3px 0 0 var(--border-focus), var(--shadow-sm);
+}
+
+/* ---------------------------------------------------------------------
+   8. MODALES / TARJETAS GENÉRICAS (LIMPIAS, SIN 3D EN TARJETAS)
+   --------------------------------------------------------------------- */
+.modal-box {
+    background: var(--surface-elevated);
+    color: var(--text-main);
+    border: 1px solid var(--border-default);
+    box-shadow: var(--shadow-lg);
+}
+
+.config-card {
+    background: var(--surface-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-subtle);
+    border-bottom-width: 1px;
+    box-shadow: var(--shadow-sm);
+}
+
+.modal-overlay { background: rgba(12, 10, 9, 0.56); }
+
+/* ---------------------------------------------------------------------
+   9. SKELETONS DE CARGA (SHIMMER DISCRETO + FADE-IN ÚNICO)
+   --------------------------------------------------------------------- */
+@keyframes crmShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+@keyframes crmFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.crm-skeleton {
+    display: block;
+    background: linear-gradient(
+        90deg,
+        var(--skeleton-base) 25%,
+        var(--skeleton-shine) 50%,
+        var(--skeleton-base) 75%
+    );
+    background-size: 200% 100%;
+    animation: crmShimmer 1.4s ease-in-out infinite;
+    border-radius: 6px;
+}
+
+.crm-skeleton-inline {
+    display: inline-block;
+    vertical-align: middle;
+}
+
+.crm-skeleton-circle {
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.crm-skeleton-pill {
+    border-radius: 999px;
+}
+
+.crm-loaded-fade {
+    animation: crmFadeIn 160ms ease-out;
+}
+
+/* ---------------------------------------------------------------------
+   10. ACCESIBILIDAD: MOVIMIENTO REDUCIDO
+   --------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
+}

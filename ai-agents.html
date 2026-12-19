@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <script src="theme.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asistente IA | CRM Inteligente</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="pipeline.css">
+    <link rel="stylesheet" href="ai-agents.css">
+    <link rel="stylesheet" href="copilot-widget.css">
+    <link rel="stylesheet" href="theme.css">
+</head>
+<body class="crm-app">
+
+    <!-- =====================================================================
+         1. BARRA LATERAL DE NAVEGACIÓN (LEFT RAIL UNIFICADO)
+         ===================================================================== -->
+    <aside class="left-rail">
+        <a href="dashboard.html" class="rail-logo" title="CRM Inteligente">IA</a>
+
+        <nav class="rail-nav">
+            <a href="dashboard.html" class="rail-item" title="Panel principal y métricas">
+                <span class="rail-icon">📊</span>
+                <span class="rail-label">Panel principal</span>
+            </a>
+            <a href="pipeline.html" class="rail-item" title="Embudo de Ventas">
+                <span class="rail-icon">🎯</span>
+                <span class="rail-label">Prospectos</span>
+            </a>
+            <a href="chats.html" class="rail-item" title="Buzón Unificado">
+                <span class="rail-icon">💬</span>
+                <span class="rail-label">Conversaciones</span>
+                <span class="rail-badge" style="display:none">0</span>
+            </a>
+            <a href="contacts.html" class="rail-item" title="Base de Contactos">
+                <span class="rail-icon">👥</span>
+                <span class="rail-label">Contactos</span>
+            </a>
+            <a href="ai-agents.html" class="rail-item active" title="Automatizaciones y Asistente IA">
+                <span class="rail-icon">🤖</span>
+                <span class="rail-label">Asistente IA</span>
+            </a>
+            <a href="settings.html" class="rail-item" title="Configuración del Sistema">
+                <span class="rail-icon">⚙️</span>
+                <span class="rail-label">Ajustes</span>
+            </a>
+        </nav>
+
+        <div class="rail-bottom">
+            <div class="rail-avatar" title="Administrador">AG</div>
+        </div>
+    </aside>
+
+    <!-- =====================================================================
+         2. CONTENEDOR PRINCIPAL DEL ASISTENTE IA
+         ===================================================================== -->
+    <div class="crm-main">
+
+        <!-- BARRA SUPERIOR -->
+        <header class="crm-topbar">
+            <div class="topbar-left">
+                <h1 class="page-heading">Asistente IA de Ventas</h1>
+                <span class="bot-live-badge" id="master-bot-badge">● Asistente Activo</span>
+            </div>
+
+            <div class="topbar-right">
+                <button type="button" id="btn-open-sandbox" class="btn-secondary">🧪 Probar Asistente en Vivo</button>
+            </div>
+        </header>
+
+        <!-- ESPACIO DE TRABAJO -->
+        <main class="agents-workspace">
+
+            <!-- SECCIÓN SUPERIOR: TARJETA ÚNICA Y HONESTA DEL ASISTENTE REAL -->
+            <section class="agents-cards-grid single-agent" id="agents-selector-grid">
+                <article class="agent-card active" data-agent="ventas">
+                    <div class="agent-card-top">
+                        <div class="agent-card-title-group">
+                            <span class="agent-icon purple">🤖</span>
+                            <div>
+                                <h3>Asistente de Pre-venta IA (24/7)</h3>
+                                <p>Atiende automáticamente mensajes entrantes en Telegram con tu Base de Conocimiento, recopila datos clave y realiza el traspaso automático a un asesor humano cuando requieren cotización formal o atención directa.</p>
+                            </div>
+                        </div>
+                        <label class="mini-switch" title="Activar o pausar asistente IA">
+                            <input type="checkbox" class="agent-toggle" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="agent-metrics">
+                        <span id="metric-ventas-ai-replies">🤖 —</span>
+                        <span id="metric-ventas-handoffs">🤝 —</span>
+                    </div>
+
+                    <div class="agent-real-pipeline" aria-label="Flujo real de atención del asistente">
+                        <div class="real-step-item">
+                            <span class="real-step-num">1</span>
+                            <div>
+                                <strong>Fase 0 (0 créditos)</strong>
+                                <span>Responde al instante mensajes cortos por palabra clave.</span>
+                            </div>
+                        </div>
+                        <span class="real-step-arrow" aria-hidden="true">→</span>
+                        <div class="real-step-item">
+                            <span class="real-step-num">2</span>
+                            <div>
+                                <strong>IA con Personalidad y Base de Conocimiento</strong>
+                                <span>Contesta dudas y recopila datos usando solo información oficial.</span>
+                            </div>
+                        </div>
+                        <span class="real-step-arrow" aria-hidden="true">→</span>
+                        <div class="real-step-item">
+                            <span class="real-step-num">3</span>
+                            <div>
+                                <strong>Traspaso automático a asesor</strong>
+                                <span>Pausa la IA, crea tarea prioritaria y alerta al equipo.</span>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            </section>
+
+            <!-- SECCIÓN FASE 0: RESPUESTAS RÁPIDAS (0 CRÉDITOS) -->
+            <section class="rules-table-section" id="quick-replies-section">
+                <div class="section-header-row">
+                    <div>
+                        <h2>⚡ Fase 0: Respuestas Rápidas (0 créditos)</h2>
+                        <p>Responde al instante mensajes cortos (máx. 60 caracteres) que coincidan con tus palabras clave, sin consumir créditos de IA.</p>
+                    </div>
+                    <button type="button" id="btn-add-quick-reply" class="btn-primary-crm">+ Nueva Respuesta Rápida</button>
+                </div>
+
+                <div class="table-card">
+                    <table class="crm-table" id="quick-replies-table">
+                        <thead>
+                            <tr>
+                                <th>Palabras clave</th>
+                                <th>Respuesta automática</th>
+                                <th>Activa</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="quick-replies-tbody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- SECCIÓN PERSONALIDAD Y TONO DEL ASISTENTE DE VENTAS -->
+            <section class="personality-section" id="personality-section">
+                <div class="section-header-row">
+                    <div>
+                        <h2>🎭 Personalidad y tono</h2>
+                        <p>Personaliza cómo habla el Asistente IA en Telegram y canales automáticos sin alterar las reglas de negocio ni el protocolo de traspaso a asesor.</p>
+                    </div>
+                </div>
+
+                <div class="personality-card">
+                    <div class="personality-grid">
+                        <label class="personality-field">
+                            <span>Tono</span>
+                            <select id="agent-personality-tone" class="personality-select">
+                                <option value="cercano">Cercano y cálido</option>
+                                <option value="profesional">Profesional y directo</option>
+                                <option value="juvenil">Juvenil y energético</option>
+                            </select>
+                        </label>
+
+                        <label class="personality-field">
+                            <span>Trato</span>
+                            <select id="agent-personality-addressing" class="personality-select">
+                                <option value="tu">De tú</option>
+                                <option value="usted">De usted</option>
+                            </select>
+                        </label>
+
+                        <label class="personality-field">
+                            <span>Emojis</span>
+                            <select id="agent-personality-emojis" class="personality-select">
+                                <option value="ninguno">Ninguno</option>
+                                <option value="moderado">Moderado (1-2 por mensaje)</option>
+                                <option value="expresivo">Expresivo</option>
+                            </select>
+                        </label>
+                    </div>
+
+                    <label class="personality-field">
+                        <span>Reglas de estilo de marca <small>(opcional, máx. 300 caracteres)</small></span>
+                        <textarea
+                            id="agent-personality-brand-rules"
+                            class="personality-textarea"
+                            rows="3"
+                            maxlength="300"
+                            placeholder="Ej. Habla como vendedor mexicano amable, evita sonar robótico..."
+                        ></textarea>
+                    </label>
+
+                    <div class="personality-footer">
+                        <div class="footer-meta-group">
+                            <span class="kb-char-counter" id="personality-char-counter">0 / 300 caracteres</span>
+                            <span class="unsaved-indicator" id="personality-unsaved-badge" hidden>● Cambios sin guardar</span>
+                        </div>
+                        <button type="button" id="btn-save-personality" class="btn-primary-crm">💾 Guardar Personalidad</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECCIÓN DATOS PREVIOS AL TRASPASO A ASESOR -->
+            <section class="personality-section" id="handoff-req-section">
+                <div class="section-header-row">
+                    <div>
+                        <h2>🤝 Datos previos al traspaso a asesor</h2>
+                        <p>Elige qué datos debe recopilar el Asistente IA antes de transferir a un asesor cuando un prospecto pida cotización o atención. Si el cliente insiste en hablar con una persona o muestra molestia, se transfiere de inmediato.</p>
+                    </div>
+                </div>
+
+                <div class="personality-card">
+                    <div class="handoff-req-list">
+                        <label class="handoff-req-check">
+                            <input type="checkbox" id="handoff-req-product" checked>
+                            <span>Producto o servicio de interés</span>
+                        </label>
+                        <label class="handoff-req-check">
+                            <input type="checkbox" id="handoff-req-details" checked>
+                            <span>Cantidad, modelo o presupuesto estimado</span>
+                        </label>
+                        <label class="handoff-req-check">
+                            <input type="checkbox" id="handoff-req-contact">
+                            <span>Teléfono o correo de contacto</span>
+                        </label>
+                    </div>
+
+                    <label class="personality-field">
+                        <span>Dato adicional <small>(opcional, máx. 120 caracteres)</small></span>
+                        <input
+                            type="text"
+                            id="handoff-req-custom"
+                            class="personality-select"
+                            maxlength="120"
+                            placeholder="Dato adicional (ej. Ciudad o fecha de entrega)"
+                        >
+                    </label>
+
+                    <div class="personality-footer">
+                        <div class="footer-meta-group">
+                            <span class="kb-char-counter" id="handoff-req-char-counter">0 / 120 caracteres</span>
+                            <span class="unsaved-indicator" id="handoff-req-unsaved-badge" hidden>● Cambios sin guardar</span>
+                        </div>
+                        <button type="button" id="btn-save-handoff-req" class="btn-primary-crm">💾 Guardar requisitos</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECCIÓN BASE DE CONOCIMIENTO DE LA EMPRESA -->
+            <section class="knowledge-base-section" id="knowledge-base-section">
+                <div class="section-header-row">
+                    <div>
+                        <h2>📚 Base de Conocimiento de la Empresa</h2>
+                        <p>Escribe, pega o importa información oficial (servicios, políticas, envíos, tono de voz, preguntas frecuentes) para que el Asistente IA responda únicamente con datos reales de tu negocio.</p>
+                    </div>
+                    <div class="kb-header-actions">
+                        <input type="file" id="kb-file-input" accept=".pdf,.txt,application/pdf,text/plain" hidden>
+                        <button type="button" id="btn-import-kb" class="btn-secondary">📄 Importar PDF / TXT</button>
+                    </div>
+                </div>
+
+                <div class="kb-card">
+                    <textarea
+                        id="kb-textarea"
+                        class="kb-textarea"
+                        rows="10"
+                        maxlength="3000"
+                        placeholder="Ej. Servicios que ofrecemos, horarios de atención, políticas de envíos y devoluciones, tono de voz de la marca, preguntas frecuentes..."
+                    ></textarea>
+
+                    <div class="kb-footer">
+                        <div class="footer-meta-group">
+                            <span class="kb-char-counter" id="kb-char-counter">0 / 3,000 caracteres</span>
+                            <span class="unsaved-indicator" id="kb-unsaved-badge" hidden>● Cambios sin guardar</span>
+                        </div>
+                        <button type="button" id="btn-save-kb" class="btn-primary-crm">💾 Guardar Base de Conocimiento</button>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- =====================================================================
+         3. PANEL DESLIZANTE: SIMULADOR EN VIVO DEL ASISTENTE IA
+         ===================================================================== -->
+    <div class="drawer-overlay" id="sandbox-drawer" hidden>
+        <div class="sandbox-panel">
+            <div class="drawer-header">
+                <button type="button" id="btn-close-sandbox" class="btn-back">← Cerrar simulador</button>
+                <div class="sandbox-header-actions">
+                    <button type="button" id="btn-reset-sandbox" class="btn-secondary sandbox-reset-btn" title="Limpiar conversación de prueba">↺ Reiniciar prueba</button>
+                    <span class="ai-score hot">🧪 Modo Prueba IA</span>
+                </div>
+            </div>
+
+            <div class="sandbox-info-banner">
+                <strong>Prueba tu Asistente IA en tiempo real</strong>
+                <p>Escribe como si fueras un cliente para validar Fase 0 y tu Base de Conocimiento actual (incluso antes de guardar cambios).</p>
+            </div>
+
+            <div class="sandbox-chat-box" id="sandbox-messages"></div>
+
+            <div class="sandbox-telemetry" id="sandbox-telemetry">
+                <span>🎯 Intención detectada: <strong>Esperando mensaje…</strong></span>
+                <span>📊 Interés IA: <strong>--</strong></span>
+            </div>
+
+            <form id="form-sandbox-chat" class="sandbox-input-row">
+                <input type="text" id="sandbox-input" placeholder="Escribe un mensaje de prueba..." required>
+                <button type="submit" class="btn-primary-crm">Probar ➤</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="crmUI.js"></script>
+    <script src="crmStore.js"></script>
+    <script src="nav.js"></script>
+    <script src="auth-guard.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="aiService.js"></script>
+    <script src="ai-agents.js"></script>
+    <script src="copilot-widget.js"></script>
+</body>
+</html>
