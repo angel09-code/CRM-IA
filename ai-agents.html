@@ -67,6 +67,7 @@
             </div>
 
             <div class="topbar-right">
+                <button type="button" id="btn-open-ai-wizard" class="btn-secondary" hidden>✦ Configurar con IA</button>
                 <button type="button" id="btn-open-sandbox" class="btn-secondary">🧪 Probar Asistente en Vivo</button>
             </div>
         </header>
@@ -318,6 +319,155 @@
                 <input type="text" id="sandbox-input" placeholder="Escribe un mensaje de prueba..." required>
                 <button type="submit" class="btn-primary-crm">Probar ➤</button>
             </form>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         4. MODAL: CUESTIONARIO DE CONFIGURACIÓN AUTOMÁTICA CON IA (2 PASOS)
+         ===================================================================== -->
+    <div class="ai-wizard-overlay" id="ai-wizard-modal" hidden role="dialog" aria-modal="true" aria-labelledby="ai-wizard-title">
+        <div class="ai-wizard-dialog">
+            <div class="ai-wizard-header">
+                <div>
+                    <h2 id="ai-wizard-title">✦ Configurar Asistente con IA</h2>
+                    <p class="ai-wizard-subtitle" id="ai-wizard-subtitle">Paso 1 de 2 · Cuéntanos sobre tu negocio para generar un borrador editable.</p>
+                </div>
+                <button type="button" id="btn-close-ai-wizard" class="ai-wizard-close" aria-label="Cerrar asistente de configuración">✕</button>
+            </div>
+
+            <!-- PASO 1: CUESTIONARIO -->
+            <form id="ai-wizard-form-step1" class="ai-wizard-body">
+                <div class="ai-wizard-grid-2">
+                    <label class="ai-wizard-field">
+                        <span>Nombre del negocio <strong class="req-star">*</strong></span>
+                        <input type="text" id="wiz-business-name" maxlength="120" required placeholder="Ej. NexTech Soluciones">
+                    </label>
+
+                    <label class="ai-wizard-field">
+                        <span>Giro / sector <strong class="req-star">*</strong></span>
+                        <input type="text" id="wiz-industry" maxlength="120" required placeholder="Ej. Venta de equipos y soporte TI">
+                    </label>
+                </div>
+
+                <label class="ai-wizard-field">
+                    <span>Productos, servicios y precios principales <strong class="req-star">*</strong></span>
+                    <textarea id="wiz-products" rows="4" maxlength="1800" required placeholder="Describe tus productos o planes principales con sus precios, modalidades o garantías..."></textarea>
+                </label>
+
+                <div class="ai-wizard-grid-2">
+                    <label class="ai-wizard-field">
+                        <span>Tono de conversación</span>
+                        <select id="wiz-tone">
+                            <option value="cercano">Cercano y cálido</option>
+                            <option value="profesional">Profesional y directo</option>
+                            <option value="juvenil">Juvenil y energético</option>
+                        </select>
+                    </label>
+
+                    <label class="ai-wizard-field">
+                        <span>Trato al cliente</span>
+                        <select id="wiz-addressing">
+                            <option value="tu">De tú</option>
+                            <option value="usted">De usted</option>
+                        </select>
+                    </label>
+                </div>
+
+                <label class="ai-wizard-field">
+                    <span>Horarios y ciudad / cobertura <small>(opcional)</small></span>
+                    <input type="text" id="wiz-hours-coverage" maxlength="400" placeholder="Ej. Lunes a viernes 9:00 a 18:00 · Envíos a todo México">
+                </label>
+
+                <label class="ai-wizard-field">
+                    <span>¿Cuándo pasar a un asesor humano? <small>(opcional)</small></span>
+                    <input type="text" id="wiz-handoff-policy" maxlength="400" placeholder="Ej. Cotizaciones mayoristas, soporte urgente o cuando pidan cerrar compra">
+                </label>
+
+                <div class="ai-wizard-footer">
+                    <button type="button" id="btn-cancel-ai-wizard" class="btn-secondary">Cancelar</button>
+                    <button type="submit" id="btn-generate-ai-wizard" class="btn-primary-crm">✦ Generar borrador</button>
+                </div>
+            </form>
+
+            <!-- PASO 2: VISTA PREVIA EDITABLE -->
+            <div id="ai-wizard-step2" class="ai-wizard-body" hidden>
+                <div class="ai-wizard-warning" id="ai-wizard-overwrite-warning" hidden>
+                    ⚠️ Tu asistente ya tiene configuración previa. Las secciones marcadas reemplazarán su contenido actual al aplicar; las desmarcadas se mantendrán intactas.
+                </div>
+
+                <div class="ai-wizard-preview-section">
+                    <label class="ai-wizard-section-check">
+                        <input type="checkbox" id="wiz-apply-kb" checked>
+                        <span>📚 Base de Conocimiento</span>
+                    </label>
+                    <textarea id="wiz-preview-kb" rows="6" maxlength="3000"></textarea>
+                </div>
+
+                <div class="ai-wizard-preview-section">
+                    <label class="ai-wizard-section-check">
+                        <input type="checkbox" id="wiz-apply-personality" checked>
+                        <span>🎭 Personalidad y tono</span>
+                    </label>
+                    <div class="ai-wizard-grid-3">
+                        <label class="ai-wizard-field">
+                            <span>Tono</span>
+                            <select id="wiz-preview-tone">
+                                <option value="cercano">Cercano y cálido</option>
+                                <option value="profesional">Profesional y directo</option>
+                                <option value="juvenil">Juvenil y energético</option>
+                            </select>
+                        </label>
+                        <label class="ai-wizard-field">
+                            <span>Trato</span>
+                            <select id="wiz-preview-addressing">
+                                <option value="tu">De tú</option>
+                                <option value="usted">De usted</option>
+                            </select>
+                        </label>
+                        <label class="ai-wizard-field">
+                            <span>Emojis</span>
+                            <select id="wiz-preview-emojis">
+                                <option value="ninguno">Ninguno</option>
+                                <option value="moderado">Moderado</option>
+                                <option value="expresivo">Expresivo</option>
+                            </select>
+                        </label>
+                    </div>
+                    <label class="ai-wizard-field">
+                        <span>Reglas de estilo de marca <small>(máx. 300 chars)</small></span>
+                        <textarea id="wiz-preview-brand-rules" rows="2" maxlength="300"></textarea>
+                    </label>
+                </div>
+
+                <div class="ai-wizard-preview-section">
+                    <label class="ai-wizard-section-check">
+                        <input type="checkbox" id="wiz-apply-handoff" checked>
+                        <span>🤝 Requisitos previos al traspaso</span>
+                    </label>
+                    <div class="ai-wizard-inline-checks">
+                        <label><input type="checkbox" id="wiz-preview-ask-product"> Producto o servicio</label>
+                        <label><input type="checkbox" id="wiz-preview-ask-details"> Cantidad / detalles</label>
+                        <label><input type="checkbox" id="wiz-preview-ask-contact"> Teléfono o correo</label>
+                    </div>
+                    <label class="ai-wizard-field">
+                        <span>Dato adicional <small>(máx. 120 chars)</small></span>
+                        <input type="text" id="wiz-preview-custom-note" maxlength="120">
+                    </label>
+                </div>
+
+                <div class="ai-wizard-preview-section">
+                    <label class="ai-wizard-section-check">
+                        <input type="checkbox" id="wiz-apply-qr" checked>
+                        <span>⚡ Respuestas rápidas Fase 0</span>
+                    </label>
+                    <div class="ai-wizard-qr-list" id="wiz-preview-qr-list"></div>
+                </div>
+
+                <div class="ai-wizard-footer">
+                    <button type="button" id="btn-wizard-back" class="btn-secondary">← Volver a editar respuestas</button>
+                    <button type="button" id="btn-wizard-apply" class="btn-primary-crm">✓ Aplicar configuración</button>
+                </div>
+            </div>
         </div>
     </div>
 

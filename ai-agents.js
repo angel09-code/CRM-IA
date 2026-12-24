@@ -177,6 +177,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const ventasToggle = ventasCard ? ventasCard.querySelector('.agent-toggle') : null;
     const masterBadge = document.getElementById('master-bot-badge');
     const openSandboxBtn = document.getElementById('btn-open-sandbox');
+    const openAiWizardBtn = document.getElementById('btn-open-ai-wizard');
+
+    function canUseAiWizard() {
+        return isAdmin() || (canManageBots() && canManagePhase0() && canManageKnowledge());
+    }
 
     function updateMasterBadge() {
         const isActive = !(appState.toggles && appState.toggles.ventas === false);
@@ -210,6 +215,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (openSandboxBtn) {
             openSandboxBtn.hidden = false;
             openSandboxBtn.disabled = false;
+        }
+        if (openAiWizardBtn) {
+            const allowedWizard = canUseAiWizard();
+            openAiWizardBtn.hidden = !allowedWizard;
+            openAiWizardBtn.disabled = !allowedWizard;
         }
     }
 
@@ -1076,6 +1086,270 @@ document.addEventListener('DOMContentLoaded', () => {
             sandboxInput.focus();
         }
     });
+
+    // =====================================================================
+    // 6B. CUESTIONARIO DE CONFIGURACIÓN AUTOMÁTICA CON IA (2 PASOS)
+    // =====================================================================
+    const wizardModal = document.getElementById('ai-wizard-modal');
+    const wizardSubtitle = document.getElementById('ai-wizard-subtitle');
+    const wizardStep1Form = document.getElementById('ai-wizard-form-step1');
+    const wizardStep2Box = document.getElementById('ai-wizard-step2');
+    const wizardCloseBtn = document.getElementById('btn-close-ai-wizard');
+    const wizardCancelBtn = document.getElementById('btn-cancel-ai-wizard');
+    const wizardGenerateBtn = document.getElementById('btn-generate-ai-wizard');
+    const wizardBackBtn = document.getElementById('btn-wizard-back');
+    const wizardApplyBtn = document.getElementById('btn-wizard-apply');
+    const wizardWarningEl = document.getElementById('ai-wizard-overwrite-warning');
+    const wizardQrListEl = document.getElementById('wiz-preview-qr-list');
+
+    function hasExistingAgentConfig() {
+        const current = (window.CRMStore && typeof window.CRMStore.getAgentsState === 'function'
+            ? window.CRMStore.getAgentsState()
+            : null) || appState;
+        if (!current || typeof current !== 'object') return false;
+        const hasKb = typeof current.knowledgeBase === 'string' && current.knowledgeBase.trim().length > 0;
+        const hasBrandRules = Boolean(current.personality && typeof current.personality.brandRules === 'string' && current.personality.brandRules.trim());
+        const hasCustomHandoff = Boolean(current.handoffRequirements && typeof current.handoffRequirements.customNote === 'string' && current.handoffRequirements.customNote.trim());
+        const hasQr = Array.isArray(current.quickReplies) && current.quickReplies.length > 0;
+        return hasKb || hasBrandRules || hasCustomHandoff || hasQr;
+    }
+
+    function setWizardStep(step) {
+        if (!wizardStep1Form || !wizardStep2Box) return;
+        const isStep2 = step === 2;
+        wizardStep1Form.hidden = isStep2;
+        wizardStep2Box.hidden = !isStep2;
+        if (wizardSubtitle) {
+            wizardSubtitle.textContent = isStep2
+                ? 'Paso 2 de 2 · Revisa, edita y elige qué secciones aplicar a tu asistente.'
+                : 'Paso 1 de 2 · Cuéntanos sobre tu negocio para generar un borrador editable.';
+        }
+    }
+
+    function openAiWizard() {
+        if (!wizardModal || !canUseAiWizard()) return;
+        setWizardStep(1);
+        wizardModal.hidden = false;
+        const firstInput = document.getElementById('wiz-business-name');
+        if (firstInput) firstInput.focus();
+    }
+
+    function closeAiWizard() {
+        if (!wizardModal) return;
+        wizardModal.hidden = true;
+    }
+
+    function renderWizardQuickRepliesPreview(quickReplies) {
+        if (!wizardQrListEl) return;
+        const list = Array.isArray(quickReplies) ? quickReplies : [];
+        wizardQrListEl.innerHTML = list.map((qr, idx) => `
+            <div class="ai-wizard-qr-row" data-qr-idx="${idx}">
+                <input type="text" class="wiz-qr-keywords" value="${CRMUI.escapeHTML(qr.keywords || '')}" placeholder="Palabras clave (separadas por coma)" maxlength="160">
+                <input type="text" class="wiz-qr-reply" value="${CRMUI.escapeHTML(qr.reply || '')}" placeholder="Respuesta automática" maxlength="400">
+            </div>
+        `).join('');
+    }
+
+    function populateWizardPreview(config) {
+        const kbEl = document.getElementById('wiz-preview-kb');
+        const toneEl = document.getElementById('wiz-preview-tone');
+        const addrEl = document.getElementById('wiz-preview-addressing');
+        const emojiEl = document.getElementById('wiz-preview-emojis');
+        const brandEl = document.getElementById('wiz-preview-brand-rules');
+        const askProdEl = document.getElementById('wiz-preview-ask-product');
+        const askDetEl = document.getElementById('wiz-preview-ask-details');
+        const askContEl = document.getElementById('wiz-preview-ask-contact');
+        const customNoteEl = document.getElementById('wiz-preview-custom-note');
+
+        if (kbEl) kbEl.value = config.knowledgeBase || '';
+        const p = normalizePersonality(config.personality);
+        if (toneEl) toneEl.value = p.tone;
+        if (addrEl) addrEl.value = p.addressing;
+        if (emojiEl) emojiEl.value = p.emojis;
+        if (brandEl) brandEl.value = p.brandRules;
+
+        const h = normalizeHandoffRequirements(config.handoffRequirements);
+        if (askProdEl) askProdEl.checked = h.askProduct;
+        if (askDetEl) askDetEl.checked = h.askDetails;
+        if (askContEl) askContEl.checked = h.askContact;
+        if (customNoteEl) customNoteEl.value = h.customNote;
+
+        renderWizardQuickRepliesPreview(config.quickReplies);
+
+        ['wiz-apply-kb', 'wiz-apply-personality', 'wiz-apply-handoff', 'wiz-apply-qr'].forEach((id) => {
+            const cb = document.getElementById(id);
+            if (cb) cb.checked = true;
+        });
+
+        if (wizardWarningEl) {
+            wizardWarningEl.hidden = !hasExistingAgentConfig();
+        }
+    }
+
+    if (openAiWizardBtn) {
+        openAiWizardBtn.addEventListener('click', openAiWizard);
+    }
+    if (wizardCloseBtn) {
+        wizardCloseBtn.addEventListener('click', closeAiWizard);
+    }
+    if (wizardCancelBtn) {
+        wizardCancelBtn.addEventListener('click', closeAiWizard);
+    }
+    if (wizardBackBtn) {
+        wizardBackBtn.addEventListener('click', () => setWizardStep(1));
+    }
+    if (wizardModal) {
+        wizardModal.addEventListener('click', (e) => {
+            if (e.target === wizardModal) closeAiWizard();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !wizardModal.hidden) {
+                closeAiWizard();
+            }
+        });
+    }
+
+    if (wizardStep1Form) {
+        wizardStep1Form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!canUseAiWizard()) {
+                CRMUI.toast('No tienes permisos suficientes para configurar el asistente con IA.', 'warning');
+                return;
+            }
+            if (!window.AIService || typeof window.AIService.generateAgentConfig !== 'function') {
+                CRMUI.toast('El servicio de IA no está disponible en este momento.', 'error');
+                return;
+            }
+
+            const answers = {
+                businessName: (document.getElementById('wiz-business-name')?.value || '').trim(),
+                industry: (document.getElementById('wiz-industry')?.value || '').trim(),
+                products: (document.getElementById('wiz-products')?.value || '').trim(),
+                tone: document.getElementById('wiz-tone')?.value || 'cercano',
+                addressing: document.getElementById('wiz-addressing')?.value || 'tu',
+                hoursAndCoverage: (document.getElementById('wiz-hours-coverage')?.value || '').trim(),
+                handoffPolicy: (document.getElementById('wiz-handoff-policy')?.value || '').trim()
+            };
+
+            if (!answers.businessName || !answers.industry || !answers.products) {
+                CRMUI.toast('Completa los campos obligatorios marcados con *.', 'warning');
+                return;
+            }
+
+            if (wizardGenerateBtn) {
+                wizardGenerateBtn.disabled = true;
+                wizardGenerateBtn.textContent = '✦ Generando configuración…';
+            }
+
+            try {
+                const res = await window.AIService.generateAgentConfig(answers);
+                if (!res || !res.config) {
+                    throw new Error('La IA no devolvió una configuración válida.');
+                }
+                populateWizardPreview(res.config);
+                setWizardStep(2);
+            } catch (err) {
+                console.error('[AIAgents] Error generando configuración con IA:', err);
+            } finally {
+                if (wizardGenerateBtn) {
+                    wizardGenerateBtn.disabled = false;
+                    wizardGenerateBtn.textContent = '✦ Generar borrador';
+                }
+            }
+        });
+    }
+
+    if (wizardApplyBtn) {
+        wizardApplyBtn.addEventListener('click', async () => {
+            if (!canUseAiWizard()) {
+                CRMUI.toast('No tienes permisos suficientes para guardar esta configuración.', 'warning');
+                return;
+            }
+
+            const applyKb = Boolean(document.getElementById('wiz-apply-kb')?.checked);
+            const applyPersonality = Boolean(document.getElementById('wiz-apply-personality')?.checked);
+            const applyHandoff = Boolean(document.getElementById('wiz-apply-handoff')?.checked);
+            const applyQr = Boolean(document.getElementById('wiz-apply-qr')?.checked);
+
+            if (!applyKb && !applyPersonality && !applyHandoff && !applyQr) {
+                CRMUI.toast('Marca al menos una sección para aplicar.', 'warning');
+                return;
+            }
+
+            const currentRemote = window.CRMStore && typeof window.CRMStore.getAgentsState === 'function'
+                ? window.CRMStore.getAgentsState()
+                : null;
+            const nextState = mergeAgentsState(currentRemote || appState);
+
+            if (applyKb) {
+                nextState.knowledgeBase = (document.getElementById('wiz-preview-kb')?.value || '').trim().slice(0, 3000);
+            }
+
+            if (applyPersonality) {
+                nextState.personality = normalizePersonality({
+                    tone: document.getElementById('wiz-preview-tone')?.value,
+                    addressing: document.getElementById('wiz-preview-addressing')?.value,
+                    emojis: document.getElementById('wiz-preview-emojis')?.value,
+                    brandRules: document.getElementById('wiz-preview-brand-rules')?.value
+                });
+            }
+
+            if (applyHandoff) {
+                nextState.handoffRequirements = normalizeHandoffRequirements({
+                    askProduct: Boolean(document.getElementById('wiz-preview-ask-product')?.checked),
+                    askDetails: Boolean(document.getElementById('wiz-preview-ask-details')?.checked),
+                    askContact: Boolean(document.getElementById('wiz-preview-ask-contact')?.checked),
+                    customNote: document.getElementById('wiz-preview-custom-note')?.value || ''
+                });
+            }
+
+            if (applyQr && wizardQrListEl) {
+                const now = Date.now();
+                const rows = Array.from(wizardQrListEl.querySelectorAll('.ai-wizard-qr-row'));
+                const editedQr = rows
+                    .map((row, idx) => {
+                        const kw = (row.querySelector('.wiz-qr-keywords')?.value || '').trim();
+                        const rep = (row.querySelector('.wiz-qr-reply')?.value || '').trim();
+                        if (!kw || !rep) return null;
+                        return {
+                            id: `qr-${now}-${idx}`,
+                            keywords: kw.slice(0, 160),
+                            reply: rep.slice(0, 400),
+                            active: true
+                        };
+                    })
+                    .filter(Boolean)
+                    .slice(0, 5);
+                if (editedQr.length > 0) {
+                    nextState.quickReplies = editedQr;
+                }
+            }
+
+            wizardApplyBtn.disabled = true;
+            wizardApplyBtn.textContent = 'Guardando…';
+            try {
+                if (window.CRMStore && typeof window.CRMStore.saveAgentsState === 'function') {
+                    await window.CRMStore.saveAgentsState(nextState);
+                }
+                appState = mergeAgentsState(nextState);
+                isPersonalityDirty = false;
+                isKbDirty = false;
+                updateMasterBadge();
+                renderQuickRepliesTable();
+                renderPersonalityConfig(true);
+                renderHandoffRequirementsConfig(true);
+                renderKnowledgeBase(true);
+                closeAiWizard();
+                CRMUI.toast('Configuración del asistente aplicada correctamente.', 'success');
+            } catch (err) {
+                console.error('[AIAgents] Error guardando configuración generada:', err);
+                CRMUI.toast('No se pudo guardar la configuración. Intenta nuevamente.', 'error');
+            } finally {
+                wizardApplyBtn.disabled = false;
+                wizardApplyBtn.textContent = '✓ Aplicar configuración';
+            }
+        });
+    }
 
     // =====================================================================
     // 7. SINCRONIZACIÓN CON FIRESTORE Y MÉTRICAS REALES

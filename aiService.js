@@ -230,6 +230,19 @@
                 lead: sanitizeLead(lead),
                 messages: sanitizeMessages(realMessages)
             });
+        },
+
+        generateAgentConfig(answers) {
+            const a = answers && typeof answers === 'object' ? answers : {};
+            return callAction('generate_agent_config', {
+                businessName: String(a.businessName || '').trim().slice(0, 120),
+                industry: String(a.industry || '').trim().slice(0, 120),
+                products: String(a.products || '').trim().slice(0, 1800),
+                tone: String(a.tone || 'cercano').trim(),
+                addressing: String(a.addressing || 'tu').trim(),
+                hoursAndCoverage: String(a.hoursAndCoverage || '').trim().slice(0, 400),
+                handoffPolicy: String(a.handoffPolicy || '').trim().slice(0, 400)
+            });
         }
     };
 

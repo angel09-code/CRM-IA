@@ -829,6 +829,181 @@ async function handleCompressKnowledge(payload) {
     };
 }
 
+const VALID_AGENT_TONES = new Set(['cercano', 'profesional', 'juvenil']);
+const VALID_AGENT_ADDRESSING = new Set(['tu', 'usted']);
+const VALID_AGENT_EMOJIS = new Set(['ninguno', 'moderado', 'expresivo']);
+
+function stripPlainMarkdown(text) {
+    return String(text || '')
+        .replace(/\r\n?/g, '\n')
+        .replace(/^```(?:[a-z]+)?\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .replace(/^#{1,6}\s+/gm, '')
+        .replace(/^\s*\*\s+/gm, '- ')
+        .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+        .replace(/__([^_\n]+)__/g, '$1')
+        .replace(/`([^`\n]+)`/g, '$1')
+        .replace(/\*\*/g, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+}
+
+function sanitizeGeneratedAgentConfig(parsed, fallbackTone, fallbackAddressing, businessName) {
+    const src = parsed && typeof parsed === 'object' ? parsed : {};
+    const rawKb = typeof src.knowledgeBase === 'string' ? stripPlainMarkdown(src.knowledgeBase) : '';
+    const knowledgeBase = rawKb.slice(0, 2800);
+
+    const rawPers = src.personality && typeof src.personality === 'object' ? src.personality : {};
+    const toneCandidate = typeof rawPers.tone === 'string' ? rawPers.tone.trim().toLowerCase() : '';
+    const tone = VALID_AGENT_TONES.has(toneCandidate)
+        ? toneCandidate
+        : (VALID_AGENT_TONES.has(fallbackTone) ? fallbackTone : 'cercano');
+
+    const addrCandidate = typeof rawPers.addressing === 'string' ? rawPers.addressing.trim().toLowerCase() : '';
+    const addressing = VALID_AGENT_ADDRESSING.has(addrCandidate)
+        ? addrCandidate
+        : (VALID_AGENT_ADDRESSING.has(fallbackAddressing) ? fallbackAddressing : 'tu');
+
+    const emojiCandidate = typeof rawPers.emojis === 'string' ? rawPers.emojis.trim().toLowerCase() : '';
+    const emojis = VALID_AGENT_EMOJIS.has(emojiCandidate) ? emojiCandidate : 'moderado';
+
+    const brandRules = typeof rawPers.brandRules === 'string'
+        ? rawPers.brandRules.replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300)
+        : '';
+
+    const rawHandoff = src.handoffRequirements && typeof src.handoffRequirements === 'object'
+        ? src.handoffRequirements
+        : {};
+    const handoffRequirements = {
+        askProduct: rawHandoff.askProduct !== undefined ? Boolean(rawHandoff.askProduct) : true,
+        askDetails: rawHandoff.askDetails !== undefined ? Boolean(rawHandoff.askDetails) : true,
+        askContact: rawHandoff.askContact !== undefined ? Boolean(rawHandoff.askContact) : false,
+        customNote: typeof rawHandoff.customNote === 'string'
+            ? rawHandoff.customNote.replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120)
+            : ''
+    };
+
+    const now = Date.now();
+    const rawQr = Array.isArray(src.quickReplies) ? src.quickReplies : [];
+    let quickReplies = rawQr
+        .map((item) => {
+            if (!item || typeof item !== 'object') return null;
+            const keywords = typeof item.keywords === 'string'
+                ? item.keywords.replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)
+                : '';
+            const reply = typeof item.reply === 'string'
+                ? stripPlainMarkdown(item.reply).slice(0, 400)
+                : '';
+            if (!keywords || !reply) return null;
+            return { keywords, reply };
+        })
+        .filter(Boolean)
+        .slice(0, 5)
+        .map((item, idx) => ({
+            id: `qr-${now}-${idx}`,
+            keywords: item.keywords,
+            reply: item.reply,
+            active: true
+        }));
+
+    if (quickReplies.length === 0) {
+        const greet = addressing === 'usted'
+            ? `¡Hola! Gracias por contactar a ${businessName}. ¿En qué podemos ayudarle hoy?`
+            : `¡Hola! Gracias por escribir a ${businessName}. ¿En qué te podemos ayudar hoy?`;
+        quickReplies = [
+            {
+                id: `qr-${now}-0`,
+                keywords: 'hola, buenos días, buenas tardes, buenas noches',
+                reply: greet,
+                active: true
+            }
+        ];
+    }
+
+    return {
+        knowledgeBase,
+        personality: { tone, addressing, emojis, brandRules },
+        handoffRequirements,
+        quickReplies
+    };
+}
+
+async function handleGenerateAgentConfig(payload) {
+    const businessName = String(payload.businessName || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 120);
+    const industry = String(payload.industry || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 120);
+    const products = String(payload.products || '').trim().slice(0, 1800);
+    const requestedTone = String(payload.tone || 'cercano').trim().toLowerCase();
+    const tone = VALID_AGENT_TONES.has(requestedTone) ? requestedTone : 'cercano';
+    const requestedAddressing = String(payload.addressing || 'tu').trim().toLowerCase();
+    const addressing = VALID_AGENT_ADDRESSING.has(requestedAddressing) ? requestedAddressing : 'tu';
+    const hoursAndCoverage = String(payload.hoursAndCoverage || '').trim().slice(0, 400);
+    const handoffPolicy = String(payload.handoffPolicy || '').trim().slice(0, 400);
+
+    if (!businessName || !industry || !products) {
+        const error = new Error('Completa el nombre del negocio, giro/sector y productos o servicios principales.');
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const systemInstruction = [
+        'Eres un consultor experto en configuración de asistentes comerciales IA para CRM.',
+        'A partir del cuestionario del negocio, genera la configuración completa en español para el documento agents/main.',
+        'Devuelve SIEMPRE y ÚNICAMENTE un objeto JSON válido (sin texto adicional ni bloques markdown) con esta estructura exacta:',
+        '{"knowledgeBase": "...", "personality": {"tone": "cercano|profesional|juvenil", "addressing": "tu|usted", "emojis": "ninguno|moderado|expresivo", "brandRules": "..."}, "handoffRequirements": {"askProduct": true, "askDetails": true, "askContact": false, "customNote": ""}, "quickReplies": [{"keywords": "palabra1, palabra2", "reply": "..."}]}',
+        'Reglas estrictas:',
+        '- "knowledgeBase": texto plano limpio (PROHIBIDO usar Markdown como **, *, #, `), máximo 2,500 caracteres, organizado con títulos cortos en mayúsculas y viñetas simples ("- "). Incluye ÚNICAMENTE datos proporcionados por el usuario; NUNCA inventes precios, teléfonos, direcciones ni políticas no mencionadas.',
+        `- "personality": respeta tone="${tone}" y addressing="${addressing}"; elige emojis acorde al tono y redacta brandRules concisas (máx. 300 chars).`,
+        '- "handoffRequirements": configura askProduct, askDetails, askContact (booleanos) y customNote (máx. 120 chars, sin saltos de línea) según las reglas de traspaso indicadas.',
+        `- "quickReplies": genera entre 3 y 5 respuestas rápidas de Fase 0 (saludo, horarios/ubicación si aplica, catálogo/precios generales, etc.) con "keywords" separadas por coma y "reply" breve en texto plano coherente con el trato "${addressing}".`
+    ].join('\n');
+
+    const promptLines = [
+        `Nombre del negocio: ${businessName}`,
+        `Giro / sector: ${industry}`,
+        `Productos, servicios y precios principales:\n${products}`,
+        `Tono deseado: ${tone}`,
+        `Trato al cliente: ${addressing}`
+    ];
+    if (hoursAndCoverage) {
+        promptLines.push(`Horarios y ciudad/cobertura: ${hoursAndCoverage}`);
+    }
+    if (handoffPolicy) {
+        promptLines.push(`Cuándo pasar a un asesor humano: ${handoffPolicy}`);
+    }
+
+    const raw = await callAI({
+        primaryProvider: 'gemini',
+        tier: 'smart',
+        systemInstruction,
+        contents: [{ role: 'user', parts: [{ text: promptLines.join('\n\n') }] }],
+        temperature: 0.3,
+        maxOutputTokens: 1600,
+        expectJson: true,
+        geminiTimeoutMs: 5500,
+        groqTimeoutMs: 2500
+    });
+
+    const parsed = parseCopilotJson(raw);
+    if (!parsed || typeof parsed !== 'object') {
+        const error = new Error('No se pudo interpretar la configuración generada por la IA. Intenta nuevamente.');
+        error.statusCode = 502;
+        throw error;
+    }
+
+    const config = sanitizeGeneratedAgentConfig(parsed, tone, addressing, businessName);
+    if (!config.knowledgeBase) {
+        const error = new Error('La IA devolvió una Base de Conocimiento vacía. Intenta detallar un poco más tus productos.');
+        error.statusCode = 502;
+        throw error;
+    }
+
+    return {
+        ok: true,
+        action: 'generate_agent_config',
+        config
+    };
+}
+
 exports.handler = async (event) => {
     if (event.httpMethod === 'OPTIONS') {
         return { statusCode: 204, body: '' };
@@ -880,6 +1055,9 @@ exports.handler = async (event) => {
         }
         if (action === 'extract_lead_data') {
             return jsonResponse(200, await handleExtractLeadData(payload));
+        }
+        if (action === 'generate_agent_config') {
+            return jsonResponse(200, await handleGenerateAgentConfig(payload));
         }
         return jsonResponse(400, { error: 'Acción no soportada.' });
     } catch (err) {
