@@ -327,8 +327,27 @@ document.addEventListener('DOMContentLoaded', () => {
         return channelDisplayName[raw.toLowerCase()] || raw;
     }
 
+    function formatLocalTime(createdAt, fallbackTime = '') {
+        const num = Number(createdAt);
+        if (Number.isFinite(num) && num > 0) {
+            const d = new Date(num);
+            if (!Number.isNaN(d.getTime())) {
+                return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+            }
+        }
+        return fallbackTime ? String(fallbackTime).trim() : '';
+    }
+
+    function syncStageSelectTitle(selectEl) {
+        if (!selectEl) return;
+        const selected = selectEl.options && selectEl.selectedIndex >= 0
+            ? selectEl.options[selectEl.selectedIndex]
+            : null;
+        selectEl.title = selected ? String(selected.textContent || '').trim() : '';
+    }
+
     function formatOutgoingSignature(msg) {
-        const timeStr = (msg && msg.time) ? String(msg.time).trim() : '';
+        const timeStr = formatLocalTime(msg && msg.createdAt, msg && msg.time);
         const rawAuthor = msg && (msg.authorName || msg.senderName);
         let authorLabel;
         if (msg && msg.sender === 'bot') {
@@ -707,7 +726,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="thread-info">
                     <div class="thread-top">
                         <strong>${escapeHTML(rec.contact)}</strong>
-                        <span class="thread-time">${escapeHTML(lastMsg.time || 'Hoy')}</span>
+                        <span class="thread-time">${escapeHTML(formatLocalTime(lastMsg.createdAt, lastMsg.time) || 'Hoy')}</span>
                     </div>
                     <p class="thread-preview">${lastMsg.sender === 'agent' ? `${escapeHTML(senderFirstName)}: ` : (lastMsg.sender === 'bot' ? 'Asistente IA: ' : '')}${escapeHTML(lastMsg.text)}</p>
                     <div class="thread-meta">
@@ -864,7 +883,9 @@ document.addEventListener('DOMContentLoaded', () => {
             messageInput.placeholder = 'Sin conversación seleccionada...';
             document.getElementById('ctx-deal-value').value = 0;
             updateChannelContactFields(null);
-            document.getElementById('ctx-stage-select').replaceChildren();
+            const emptyStageSelect = document.getElementById('ctx-stage-select');
+            emptyStageSelect.replaceChildren();
+            emptyStageSelect.title = '';
             if (ctxOwnerSelect) {
                 ctxOwnerSelect.innerHTML = '<option value="">Sin asignar</option>';
                 ctxOwnerSelect.value = '';
@@ -903,14 +924,50 @@ document.addEventListener('DOMContentLoaded', () => {
             messageInput.placeholder = `Escribe un mensaje para ${rec.contact}...`;
         }
 
-        // Burbujas de mensajes — FASE E: escapeHTML + firma de autor y hora
+        // Burbujas de mensajes y notas internas ordenadas cronológicamente por createdAt
         messagesViewport.innerHTML = `<div class="chat-date-divider">Historial Sincronizado</div>`;
 
-        (rec.messages || []).forEach(msg => {
+        const timeline = [
+            ...(rec.messages || []).map((item, originalIndex) => ({
+                kind: 'message',
+                item,
+                createdAt: Number(item && item.createdAt) || 0,
+                originalIndex
+            })),
+            ...(rec.history || [])
+                .filter(h => h && h.type === 'note')
+                .map((item, originalIndex) => ({
+                    kind: 'note',
+                    item,
+                    createdAt: Number(item && item.createdAt) || 0,
+                    originalIndex
+                }))
+        ].sort((a, b) => {
+            if (a.createdAt !== b.createdAt) return a.createdAt - b.createdAt;
+            if (a.kind !== b.kind) return a.kind === 'message' ? -1 : 1;
+            return a.originalIndex - b.originalIndex;
+        });
+
+        timeline.forEach(entry => {
+            if (entry.kind === 'note') {
+                const note = entry.item;
+                const noteDiv = document.createElement('div');
+                noteDiv.className = 'chat-internal-note';
+                const noteTime = formatLocalTime(note.createdAt, note.time);
+                const noteMeta = [note.authorName, noteTime].filter(Boolean).join(' · ');
+                const metaHtml = noteMeta
+                    ? ` <span style="font-weight:500;opacity:0.72;font-size:0.76rem;">(${escapeHTML(noteMeta)})</span>`
+                    : '';
+                noteDiv.innerHTML = `<strong>📝 Nota interna${metaHtml}:</strong> ${escapeHTML(note.text)}`;
+                messagesViewport.appendChild(noteDiv);
+                return;
+            }
+
+            const msg = entry.item;
             if (msg.sender === 'client') {
                 const bubble = document.createElement('div');
                 bubble.className = 'msg-bubble incoming';
-                bubble.innerHTML = `${escapeHTML(msg.text)}<span class="msg-time-stamp">${escapeHTML(msg.time || '')}</span>`;
+                bubble.innerHTML = `${escapeHTML(msg.text)}<span class="msg-time-stamp">${escapeHTML(formatLocalTime(msg.createdAt, msg.time))}</span>`;
                 messagesViewport.appendChild(bubble);
             } else {
                 const group = document.createElement('div');
@@ -933,18 +990,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 group.append(bubble, sig);
                 messagesViewport.appendChild(group);
             }
-        });
-
-        // Notas internas — FASE E: escapeHTML en note.text + autoría sutil
-        (rec.history || []).filter(h => h.type === 'note').forEach(note => {
-            const noteDiv = document.createElement('div');
-            noteDiv.className = 'chat-internal-note';
-            const noteMeta = [note.authorName, note.time].filter(Boolean).join(' · ');
-            const metaHtml = noteMeta
-                ? ` <span style="font-weight:500;opacity:0.72;font-size:0.76rem;">(${escapeHTML(noteMeta)})</span>`
-                : '';
-            noteDiv.innerHTML = `<strong>📝 Nota interna${metaHtml}:</strong> ${escapeHTML(note.text)}`;
-            messagesViewport.appendChild(noteDiv);
         });
 
         messagesViewport.scrollTop = messagesViewport.scrollHeight;
@@ -1011,6 +1056,11 @@ document.addEventListener('DOMContentLoaded', () => {
         stageSelect.innerHTML = CRMStore.getStages().map(s =>
             `<option value="${escapeHTML(s.key)}" ${s.key === rec.stageKey ? 'selected' : ''}>${escapeHTML(s.title)}</option>`
         ).join('');
+        syncStageSelectTitle(stageSelect);
+        if (!stageSelect.dataset.titleBound) {
+            stageSelect.dataset.titleBound = '1';
+            stageSelect.addEventListener('change', () => syncStageSelectTitle(stageSelect));
+        }
 
         // Selector de responsable
         populateOwnerSelect(ctxOwnerSelect, rec);

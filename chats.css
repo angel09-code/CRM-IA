@@ -5,7 +5,7 @@
 
 .inbox-workspace {
     --inbox-list-w: 280px;
-    --inbox-ctx-w: 276px;
+    --inbox-ctx-w: 304px;
     display: grid;
     grid-template-columns: var(--inbox-list-w) minmax(0, 1fr) var(--inbox-ctx-w);
     height: 100vh;
@@ -912,7 +912,7 @@
 .chat-context-panel {
     border-left: 1px solid var(--border-light);
     background: var(--bg-column);
-    padding: 20px 18px;
+    padding: 20px 18px 84px;
     height: 100vh;
     overflow-y: auto;
     display: flex;
@@ -996,6 +996,14 @@
     font-weight: 700;
     color: var(--brand-dark);
     outline: none;
+}
+
+.ctx-field select {
+    font-size: 0.8rem;
+    padding: 9px 26px 9px 10px;
+    width: 100%;
+    max-width: 100%;
+    text-overflow: ellipsis;
 }
 
 .ctx-field select:focus,
@@ -1161,7 +1169,7 @@
 @media (max-width: 1360px) {
     .inbox-workspace {
         --inbox-list-w: 260px;
-        --inbox-ctx-w: 264px;
+        --inbox-ctx-w: 286px;
     }
 }
 
@@ -1186,7 +1194,7 @@
         transition: transform 240ms var(--ease-out-expo, ease-out);
         pointer-events: auto;
         opacity: 1;
-        padding: 18px 16px;
+        padding: 18px 16px 84px;
     }
 
     .inbox-workspace.ctx-drawer-open .chat-context-panel {

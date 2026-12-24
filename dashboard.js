@@ -472,6 +472,17 @@ function initDashboard() {
     // =====================================================================
     // 7. ÚLTIMOS CHATS (ORDEN REAL POR FECHA + DEEP-LINK + TELEGRAM)
     // =====================================================================
+    function formatLocalTime(createdAt, fallbackTime = '') {
+        const num = Number(createdAt);
+        if (Number.isFinite(num) && num > 0) {
+            const d = new Date(num);
+            if (!Number.isNaN(d.getTime())) {
+                return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+            }
+        }
+        return fallbackTime ? String(fallbackTime).trim() : '';
+    }
+
     function renderRecentChats(records) {
         const withMessages = records
             .filter(r => r.messages && r.messages.length > 0)
@@ -503,7 +514,7 @@ function initDashboard() {
                     <div class="mini-chat-info">
                         <div class="mini-chat-name">
                             <span>${escapeHTML(r.contact)}</span>
-                            <span class="mini-chat-time">${escapeHTML(lastMsg.time || '')}</span>
+                            <span class="mini-chat-time">${escapeHTML(formatLocalTime(lastMsg.createdAt, lastMsg.time))}</span>
                         </div>
                         <div class="mini-chat-preview">
                             ${prefix}${escapeHTML(lastMsg.text)}
