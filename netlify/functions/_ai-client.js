@@ -3,8 +3,8 @@
    (_ai-client.js)
    =====================================================================
    - Proveedor principal: Google Gemini (process.env.GEMINI_API_KEY)
-     · Modelo: process.env.GEMINI_MODEL || 'gemini-2.5-flash'
-     · Optimización: thinkingConfig.thinkingBudget = 0 en gemini-2.5-flash
+     · Modelo: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
+     · Optimización: thinkingConfig.thinkingBudget = 0 solo en gemini-2.5-flash (gemini-3.5-flash-lite usa minimal por defecto)
      · Timeout estricto: 3500 ms (AbortController)
    - Proveedor de respaldo: Groq OpenAI-compatible (process.env.GROQ_API_KEY)
      · Modelo: process.env.GROQ_MODEL (sin nombre fijo en código)
@@ -21,7 +21,7 @@
 
 'use strict';
 
-const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 const GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
 

@@ -8,8 +8,9 @@ const GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
 const GROQ_MODEL_FAST = 'openai/gpt-oss-20b';
 const GROQ_MODEL_SMART = 'openai/gpt-oss-120b';
 
-const GEMINI_ENDPOINT =
-    'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const GEMINI_API_BASE =
+    'https://generativelanguage.googleapis.com/v1beta/models';
 const FIREBASE_LOOKUP_BASE =
     'https://identitytoolkit.googleapis.com/v1/accounts:lookup';
 const DEFAULT_FIREBASE_WEB_API_KEY =
@@ -143,8 +144,10 @@ async function callGroq({ model, systemInstruction, contents, temperature, maxOu
             timeoutMs
         );
     } catch (err) {
+        console.error(`[AIFunction] Error de red/timeout en Groq (modelo: ${model}, HTTP 504):`, err && err.message ? err.message : err);
         const error = new Error('Groq tardó demasiado o falló la conexión.');
         error.statusCode = 504;
+        error.provider = 'groq';
         error.retryable = true;
         throw error;
     }
@@ -158,8 +161,10 @@ async function callGroq({ model, systemInstruction, contents, temperature, maxOu
 
     if (!res.ok) {
         const providerMsg = data && data.error && data.error.message ? String(data.error.message).trim() : '';
+        console.error(`[AIFunction] Error HTTP de Groq (modelo: ${model}, HTTP ${res.status}): ${providerMsg || 'sin detalle'}`);
         const error = new Error(providerMsg || `Error de Groq (HTTP ${res.status})`);
         error.statusCode = res.status;
+        error.provider = 'groq';
         error.retryable = res.status === 429 || res.status >= 500;
         throw error;
     }
@@ -170,8 +175,10 @@ async function callGroq({ model, systemInstruction, contents, temperature, maxOu
         : '';
 
     if (!text) {
+        console.error(`[AIFunction] Respuesta vacía de Groq (modelo: ${model}, HTTP 502)`);
         const error = new Error('Groq devolvió una respuesta vacía.');
         error.statusCode = 502;
+        error.provider = 'groq';
         error.retryable = true;
         throw error;
     }
@@ -183,14 +190,22 @@ async function callGeminiFallback({ systemInstruction, contents, temperature, ma
     if (!apiKey) {
         const err = new Error('No hay clave de respaldo GEMINI_API_KEY.');
         err.statusCode = 503;
+        err.provider = 'gemini';
         throw err;
     }
 
+    const model = typeof process.env.GEMINI_MODEL === 'string' && process.env.GEMINI_MODEL.trim()
+        ? process.env.GEMINI_MODEL.trim()
+        : DEFAULT_GEMINI_MODEL;
+    const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(model)}:generateContent`;
+
     const generationConfig = {
         temperature,
-        maxOutputTokens,
-        thinkingConfig: { thinkingBudget: 0 }
+        maxOutputTokens
     };
+    if (model === 'gemini-2.5-flash') {
+        generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    }
     if (expectJson) {
         generationConfig.responseMimeType = 'application/json';
     }
@@ -198,7 +213,7 @@ async function callGeminiFallback({ systemInstruction, contents, temperature, ma
     let res;
     try {
         res = await fetchWithTimeout(
-            GEMINI_ENDPOINT,
+            endpoint,
             {
                 method: 'POST',
                 headers: {
@@ -214,15 +229,20 @@ async function callGeminiFallback({ systemInstruction, contents, temperature, ma
             timeoutMs
         );
     } catch (err) {
+        console.error(`[AIFunction] Error de red/timeout en Gemini respaldo (modelo: ${model}, HTTP 504):`, err && err.message ? err.message : err);
         const error = new Error('El servicio de respaldo de IA tardó demasiado o falló la conexión.');
         error.statusCode = 504;
+        error.provider = 'gemini';
         throw error;
     }
 
     const data = await res.json().catch(() => null);
     if (!res.ok) {
+        const providerMsg = data && data.error && data.error.message ? String(data.error.message).trim() : '';
+        console.error(`[AIFunction] Error HTTP de Gemini respaldo (modelo: ${model}, HTTP ${res.status}): ${providerMsg || 'sin detalle'}`);
         const error = new Error('La IA está con alta demanda en este momento. Intenta de nuevo en unos segundos.');
         error.statusCode = res.status === 429 ? 429 : 503;
+        error.provider = 'gemini';
         throw error;
     }
 
@@ -233,8 +253,10 @@ async function callGeminiFallback({ systemInstruction, contents, temperature, ma
     const text = parts.map((p) => (typeof p.text === 'string' ? p.text : '')).join('').trim();
 
     if (!text) {
+        console.error(`[AIFunction] Respuesta vacía de Gemini respaldo (modelo: ${model}, HTTP 502)`);
         const error = new Error('La IA devolvió una respuesta vacía.');
         error.statusCode = 502;
+        error.provider = 'gemini';
         throw error;
     }
     return text;
@@ -263,7 +285,7 @@ async function callAI({
         });
     } catch (groqErr) {
         if (groqErr && groqErr.retryable && process.env.GEMINI_API_KEY) {
-            console.warn(`[AIFunction] Groq falló (${groqErr.message}). Usando respaldo Gemini…`);
+            console.warn(`[AIFunction] Groq falló (HTTP ${groqErr.statusCode || 'N/A'}: ${groqErr.message}). Usando respaldo Gemini…`);
             return await callGeminiFallback({
                 systemInstruction,
                 contents,
@@ -791,8 +813,8 @@ async function handleCopilotCommand(payload) {
         temperature: 0.3,
         maxOutputTokens: 500,
         expectJson: true,
-        groqTimeoutMs: 8000,
-        geminiTimeoutMs: 8000
+        groqTimeoutMs: 4000,
+        geminiTimeoutMs: 3500
     });
 
     const parsed = parseCopilotJson(raw);
@@ -1028,7 +1050,10 @@ exports.handler = async (event) => {
         }
         return jsonResponse(400, { error: 'Acción no soportada.' });
     } catch (err) {
-        console.error('[AIFunction] Error:', err && err.message ? err.message : err);
+        console.error(
+            `[AIFunction] Error final (proveedor: ${err && err.provider ? err.provider : 'desconocido'}, HTTP ${err && err.statusCode ? err.statusCode : 500}):`,
+            err && err.message ? err.message : err
+        );
         return jsonResponse(err.statusCode || 500, {
             error: err && err.message ? err.message : 'Error interno procesando la IA.'
         });
