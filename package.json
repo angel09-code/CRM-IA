@@ -1,0 +1,9 @@
+{
+  "name": "crm-inteligente",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CRM Inteligente con Leads, Chats, Agentes IA y funciones Netlify",
+  "dependencies": {
+    "firebase-admin": "^14.5.1"
+  }
+}

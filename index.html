@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <script src="theme.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRM Inteligente | Leads, Chats y Agentes IA</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="theme.css">
+</head>
+<body class="landing-page">
+
+    <!-- =====================================================================
+         1. BARRA SUPERIOR CON NAVEGACIÓN DE ANCLAS Y BOTONES 3D
+         ===================================================================== -->
+    <header class="navbar">
+        <div class="navbar-container">
+            <a href="#inicio" class="brand-logo" aria-label="CRM Inteligente Inicio">
+                <span class="brand-mark">IA</span>
+                <span class="brand-name">CRM Inteligente</span>
+            </a>
+
+            <nav class="nav-links" aria-label="Secciones de la página">
+                <a href="#capacidades" class="nav-link">Capacidades</a>
+                <a href="#como-funciona" class="nav-link">Cómo funciona</a>
+                <a href="#precios" class="nav-link">Precios</a>
+                <a href="#faq" class="nav-link">Preguntas frecuentes</a>
+            </nav>
+
+            <div class="nav-actions">
+                <button type="button" id="btn-open-login" class="btn-secondary nav-btn">Iniciar sesión</button>
+                <a href="dashboard.html" id="btn-go-crm" class="btn-primary-crm nav-btn">Ir al CRM</a>
+                <button type="button" id="btn-landing-menu" class="btn-secondary nav-menu-toggle" aria-label="Abrir navegación" aria-expanded="false" aria-controls="mobile-landing-nav">☰</button>
+            </div>
+        </div>
+
+        <nav id="mobile-landing-nav" class="mobile-landing-nav" aria-label="Navegación móvil" hidden>
+            <a href="#capacidades" class="mobile-nav-link">Capacidades</a>
+            <a href="#como-funciona" class="mobile-nav-link">Cómo funciona</a>
+            <a href="#precios" class="mobile-nav-link">Precios</a>
+            <a href="#faq" class="mobile-nav-link">Preguntas frecuentes</a>
+        </nav>
+    </header>
+
+    <!-- =====================================================================
+         2. CONTENIDO PRINCIPAL
+         ===================================================================== -->
+    <main>
+        <!-- HERO HONESTO -->
+        <section id="inicio" class="hero">
+            <div class="container hero-container">
+                <span class="hero-eyebrow">CRM con Inteligencia Artificial</span>
+
+                <h1 class="hero-title">
+                    Gestiona tus leads, chats y agentes de IA en un solo lugar
+                </h1>
+
+                <p class="hero-subtitle">
+                    Embudo Kanban en tiempo real, respuestas sugeridas con IA conectadas a tu Base de Conocimiento,
+                    envío rápido a WhatsApp y control granular de roles para todo tu equipo.
+                </p>
+
+                <div class="hero-cta">
+                    <button type="button" id="btn-trial" class="btn-primary-crm btn-hero">Crear espacio de trabajo</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- CAPACIDADES REALES (BENTO GRID 4 TARJETAS) -->
+        <section id="capacidades" class="capabilities-section" aria-labelledby="capabilities-heading">
+            <div class="container">
+                <div class="section-header">
+                    <span class="section-kicker">Capacidades reales del sistema</span>
+                    <h2 id="capabilities-heading">Todo lo que tu equipo usa todos los días</h2>
+                    <p class="section-lead">
+                        Sin funciones ficticias ni adornos: cada módulo está conectado a tu espacio de trabajo en Firebase.
+                    </p>
+                </div>
+
+                <div class="bento-grid">
+                    <article class="bento-card">
+                        <div class="bento-card-top">
+                            <span class="bento-icon" aria-hidden="true">🎯</span>
+                            <span class="bento-tag">Tiempo real</span>
+                        </div>
+                        <h3>Embudo Kanban y Presencia en Vivo</h3>
+                        <p>
+                            Seguimiento visual de ventas con indicador en tiempo real de quién está leyendo o escribiendo.
+                        </p>
+                    </article>
+
+                    <article class="bento-card">
+                        <div class="bento-card-top">
+                            <span class="bento-icon" aria-hidden="true">🤖</span>
+                            <span class="bento-tag">0 créditos en Fase 0</span>
+                        </div>
+                        <h3>Agentes IA + Fase 0 (0 créditos)</h3>
+                        <p>
+                            Respuestas rápidas instantáneas por palabras clave y asistente conectado a la Base de Conocimiento de la empresa.
+                        </p>
+                    </article>
+
+                    <article class="bento-card">
+                        <div class="bento-card-top">
+                            <span class="bento-icon" aria-hidden="true">🛡️</span>
+                            <span class="bento-tag">Equipo y accesos</span>
+                        </div>
+                        <h3>Roles y Permisos Personalizados</h3>
+                        <p>
+                            Control granular por módulo con menú inteligente y enlaces directos de invitación para el equipo.
+                        </p>
+                    </article>
+
+                    <article class="bento-card bento-card-wa">
+                        <div class="bento-card-top">
+                            <span class="bento-icon" aria-hidden="true">💬</span>
+                            <span class="bento-tag bento-tag-wa">WhatsApp + IA</span>
+                        </div>
+                        <h3>WhatsApp Rápido + Copiloto IA</h3>
+                        <p>
+                            Redacción asistida por IA y envío directo a WhatsApp en un clic.
+                        </p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- CÓMO FUNCIONA EN 3 PASOS -->
+        <section id="como-funciona" class="steps-section" aria-labelledby="steps-heading">
+            <div class="container">
+                <div class="section-header">
+                    <span class="section-kicker">Puesta en marcha</span>
+                    <h2 id="steps-heading">Cómo funciona en 3 pasos</h2>
+                    <p class="section-lead">
+                        Configura tu operación comercial en minutos y trabaja en equipo sin curva de aprendizaje.
+                    </p>
+                </div>
+
+                <div class="steps-grid">
+                    <article class="step-card">
+                        <span class="step-num">01</span>
+                        <h3>Crea tu espacio e invita a tu equipo con roles</h3>
+                        <p>
+                            Abre tu workspace, define exactamente qué módulos puede ver cada rol y comparte códigos o enlaces de invitación.
+                        </p>
+                    </article>
+
+                    <article class="step-card">
+                        <span class="step-num">02</span>
+                        <h3>Carga tu Base de Conocimiento y Fase 0</h3>
+                        <p>
+                            Registra precios, políticas y respuestas instantáneas por palabra clave (Fase 0) para atender dudas frecuentes sin gastar créditos de IA.
+                        </p>
+                    </article>
+
+                    <article class="step-card">
+                        <span class="step-num">03</span>
+                        <h3>Gestiona leads en el embudo y responde con IA + WhatsApp rápido</h3>
+                        <p>
+                            Arrastra leads por etapa, recibe sugerencias redactadas por IA y abre WhatsApp con el mensaje listo en un clic.
+                        </p>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- PLANES Y PRECIOS (MXN) -->
+        <section id="precios" class="pricing-section" aria-labelledby="pricing-heading">
+            <div class="container">
+                <div class="section-header">
+                    <span class="section-kicker">Planes y precios en MXN</span>
+                    <h2 id="pricing-heading">Simple, transparente y sin sorpresas</h2>
+                    <p class="section-lead">
+                        Elige el plan y la frecuencia que mejor acompañen a tu equipo. Empieza gratis y ahorra al pagar por adelantado.
+                    </p>
+                </div>
+
+                <!-- Selector de periodo de facturación -->
+                <div class="billing-selector-wrap">
+                    <div class="billing-selector" role="tablist" aria-label="Periodo de facturación">
+                        <button type="button" class="billing-btn active" role="tab" aria-selected="true" data-billing="monthly">
+                            <span>Mensual</span>
+                        </button>
+                        <button type="button" class="billing-btn" role="tab" aria-selected="false" data-billing="6m">
+                            <span>6 meses</span>
+                            <span class="billing-discount-pill">-10%</span>
+                        </button>
+                        <button type="button" class="billing-btn" role="tab" aria-selected="false" data-billing="12m">
+                            <span>1 año</span>
+                            <span class="billing-discount-pill">-20%</span>
+                        </button>
+                        <button type="button" class="billing-btn" role="tab" aria-selected="false" data-billing="24m">
+                            <span>2 años</span>
+                            <span class="billing-discount-pill">-30%</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="pricing-grid">
+                    <!-- Plan Inicial -->
+                    <article class="pricing-card">
+                        <div class="pricing-head">
+                            <h3>Inicial</h3>
+                            <p class="pricing-desc">Ideal para probar el flujo completo y organizar tus primeros leads.</p>
+                        </div>
+                        <div class="pricing-amount-block">
+                            <div class="pricing-amount">
+                                <span class="price-figure">$0</span>
+                                <span class="price-period">/ Demo</span>
+                            </div>
+                            <p class="price-billing-note">Sin tarjeta ni compromiso de permanencia.</p>
+                        </div>
+                        <ul class="pricing-features">
+                            <li>✓ Embudo Kanban en tiempo real</li>
+                            <li>✓ Bandeja de Chats y ficha de lead</li>
+                            <li>✓ Reglas Fase 0 (0 créditos IA)</li>
+                            <li>✓ Base de Conocimiento empresarial</li>
+                        </ul>
+                        <button type="button" class="btn-secondary pricing-btn" data-open-register>Empezar gratis</button>
+                    </article>
+
+                    <!-- Plan Profesional (Destacado) -->
+                    <article class="pricing-card pricing-card-featured">
+                        <span class="pricing-badge">Más popular</span>
+                        <div class="pricing-head">
+                            <h3>Profesional</h3>
+                            <p class="pricing-desc">Para equipos comerciales que operan diariamente con IA y roles.</p>
+                        </div>
+                        <div class="pricing-amount-block">
+                            <div class="pricing-amount">
+                                <span class="price-figure" data-plan-price="pro">$499</span>
+                                <span class="price-period">MXN / mes</span>
+                                <span class="price-savings-badge" data-plan-savings="pro" hidden></span>
+                            </div>
+                            <p class="price-billing-note" data-plan-note="pro">Facturado mensualmente.</p>
+                        </div>
+                        <ul class="pricing-features">
+                            <li>✓ Todo lo incluido en Inicial</li>
+                            <li>✓ Roles y permisos personalizados por módulo</li>
+                            <li>✓ Asistente IA (Copiloto) con confirmación humana</li>
+                            <li>✓ Sugerencias IA + envío rápido a WhatsApp</li>
+                            <li>✓ Presencia en vivo del equipo en chats</li>
+                        </ul>
+                        <button type="button" class="btn-primary-crm pricing-btn" data-open-register>Crear cuenta Profesional</button>
+                    </article>
+
+                    <!-- Plan Empresarial -->
+                    <article class="pricing-card">
+                        <div class="pricing-head">
+                            <h3>Empresarial</h3>
+                            <p class="pricing-desc">Para operaciones de alto volumen con múltiples agentes y equipos.</p>
+                        </div>
+                        <div class="pricing-amount-block">
+                            <div class="pricing-amount">
+                                <span class="price-figure" data-plan-price="enterprise">$1,299</span>
+                                <span class="price-period">MXN / mes</span>
+                                <span class="price-savings-badge" data-plan-savings="enterprise" hidden></span>
+                            </div>
+                            <p class="price-billing-note" data-plan-note="enterprise">Facturado mensualmente.</p>
+                        </div>
+                        <ul class="pricing-features">
+                            <li>✓ Todo lo incluido en Profesional</li>
+                            <li>✓ Integrantes y roles ilimitados</li>
+                            <li>✓ Múltiples agentes IA y flujos automatizados</li>
+                            <li>✓ Base de Conocimiento ampliada y optimizada</li>
+                            <li>✓ Acompañamiento prioritario en configuración</li>
+                        </ul>
+                        <button type="button" class="btn-secondary pricing-btn" data-open-register>Crear cuenta Empresarial</button>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- PREGUNTAS FRECUENTES (ACORDEÓN) -->
+        <section id="faq" class="faq-section" aria-labelledby="faq-heading">
+            <div class="container">
+                <div class="section-header">
+                    <span class="section-kicker">Preguntas frecuentes</span>
+                    <h2 id="faq-heading">Dudas comunes antes de empezar</h2>
+                </div>
+
+                <div class="faq-list">
+                    <details class="faq-item" open>
+                        <summary>¿Dónde se guardan mis datos y qué tan seguro es el acceso?</summary>
+                        <div class="faq-answer">
+                            Toda la información de tu empresa vive aislada en su propio espacio de trabajo dentro de Firebase Authentication y Cloud Firestore, con reglas de seguridad que impiden que otros espacios lean o modifiquen tus leads, chats o configuraciones.
+                        </div>
+                    </details>
+
+                    <details class="faq-item">
+                        <summary>¿Cómo funcionan los roles personalizados y el menú inteligente?</summary>
+                        <div class="faq-answer">
+                            Desde Ajustes puedes crear los roles que necesite tu operación (por ejemplo, Asesor, Supervisor o Soporte) y activar permisos específicos por módulo. El menú lateral del CRM oculta automáticamente las secciones donde un integrante no tiene permisos, mientras todos conservan acceso a su tema Claro/Oscuro en Apariencia.
+                        </div>
+                    </details>
+
+                    <details class="faq-item">
+                        <summary>¿Necesito configuraciones técnicas complejas para usar WhatsApp rápido?</summary>
+                        <div class="faq-answer">
+                            No. Desde el buzón de Chats puedes redactar o pedir una sugerencia a la IA y abrir el mensaje directamente en WhatsApp con un solo clic, listo para enviar al número del lead sin integraciones complicadas.
+                        </div>
+                    </details>
+
+                    <details class="faq-item">
+                        <summary>¿Qué diferencia hay entre la Fase 0 (0 créditos) y el Asistente IA?</summary>
+                        <div class="faq-answer">
+                            La Fase 0 responde al instante usando reglas por palabra clave configuradas por ti sin consumir créditos de IA. Cuando una consulta requiere análisis o redacción personalizada, el Asistente IA usa tu Base de Conocimiento oficial y siempre pide confirmación humana antes de modificar cualquier lead.
+                        </div>
+                    </details>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- =====================================================================
+         3. PIE DE PÁGINA MINIMALISTA (con margen inferior para badge de Netlify)
+         ===================================================================== -->
+    <footer class="footer">
+        <div class="container footer-inner">
+            <div class="footer-brand">
+                <span class="brand-mark brand-mark-sm">IA</span>
+                <span>CRM Inteligente</span>
+            </div>
+            <div class="footer-links">
+                <a href="#capacidades">Capacidades</a>
+                <a href="#como-funciona">Cómo funciona</a>
+                <a href="#precios">Precios</a>
+                <a href="#faq">Preguntas frecuentes</a>
+                <a href="dashboard.html">Entrar al CRM</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- SCRIPTS DE AUTENTICACIÓN Y UI -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="crmUI.js"></script>
+    <script src="index.js"></script>
+</body>
+</html>

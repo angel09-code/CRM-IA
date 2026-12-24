@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <script src="theme.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Configuración del Sistema | CRM Inteligente</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="pipeline.css">
+    <link rel="stylesheet" href="settings.css">
+    <link rel="stylesheet" href="theme.css">
+</head>
+<body class="crm-app">
+
+    <!-- =====================================================================
+         1. BARRA LATERAL DE NAVEGACIÓN (LEFT RAIL UNIFICADO)
+         ===================================================================== -->
+    <aside class="left-rail">
+        <a href="dashboard.html" class="rail-logo" title="CRM Inteligente">IA</a>
+
+        <nav class="rail-nav">
+            <a href="dashboard.html" class="rail-item" title="Panel principal y métricas">
+                <span class="rail-icon">📊</span>
+                <span class="rail-label">Panel principal</span>
+            </a>
+            <a href="pipeline.html" class="rail-item" title="Embudo de Ventas">
+                <span class="rail-icon">🎯</span>
+                <span class="rail-label">Prospectos</span>
+            </a>
+            <a href="chats.html" class="rail-item" title="Buzón de Conversaciones">
+                <span class="rail-icon">💬</span>
+                <span class="rail-label">Conversaciones</span>
+                <span class="rail-badge" style="display:none">0</span>
+            </a>
+            <a href="contacts.html" class="rail-item" title="Base de Contactos">
+                <span class="rail-icon">👥</span>
+                <span class="rail-label">Contactos</span>
+            </a>
+            <a href="ai-agents.html" class="rail-item" title="Automatizaciones y Asistente IA">
+                <span class="rail-icon">🤖</span>
+                <span class="rail-label">Asistente IA</span>
+            </a>
+            <a href="settings.html" class="rail-item active" title="Configuración del Sistema">
+                <span class="rail-icon">⚙️</span>
+                <span class="rail-label">Ajustes</span>
+            </a>
+        </nav>
+
+        <div class="rail-bottom">
+            <div class="rail-avatar" title="Administrador">AG</div>
+        </div>
+    </aside>
+
+    <!-- =====================================================================
+         2. CONTENEDOR PRINCIPAL DE CONFIGURACIÓN
+         ===================================================================== -->
+    <div class="crm-main">
+
+        <!-- BARRA SUPERIOR -->
+        <header class="crm-topbar">
+            <div class="topbar-left">
+                <h1 class="page-heading">Configuración del Sistema</h1>
+            </div>
+        </header>
+
+        <!-- LAYOUT DIVIDIDO: SUBMENÚ DE AJUSTES + PANEL DE CONTENIDO -->
+        <div class="settings-layout">
+
+            <!-- MENÚ INTERNO DE SECCIONES -->
+            <aside class="settings-sidebar">
+                <div class="settings-group-title">PREFERENCIAS</div>
+                <button type="button" class="settings-tab active" data-target="sec-appearance" id="tab-appearance">
+                    <span>🎨</span> Apariencia
+                </button>
+                <div class="settings-group-title" id="group-admin-title" data-manage-team hidden>ADMINISTRACIÓN CRM</div>
+                <button type="button" class="settings-tab" data-target="sec-team" id="tab-team" data-strict-admin hidden>
+                    <span>👥</span> Equipo y Llaves de Acceso
+                </button>
+                <button type="button" class="settings-tab" data-target="sec-templates" id="tab-templates" data-manage-team hidden>
+                    <span>⚡</span> Plantillas rápidas
+                </button>
+            </aside>
+
+            <!-- CONTENIDO DINÁMICO DE CADA SECCIÓN -->
+            <main class="settings-content">
+
+                <!-- =========================================================
+                     SECCIÓN 1: EQUIPO Y LLAVES DE ACCESO (SOLO ADMINISTRADOR)
+                     ========================================================= -->
+                <section id="sec-team" class="settings-panel" data-strict-admin hidden>
+                    <div class="panel-header">
+                        <div>
+                            <h2>👥 Equipo y Llaves de Acceso</h2>
+                            <p>Define roles y permisos, genera Códigos de Empresa para invitar a tu equipo y gestiona los accesos.</p>
+                        </div>
+                    </div>
+
+                    <!-- Constructor de Roles y Permisos -->
+                    <div class="config-card roles-card">
+                        <div class="card-header-row">
+                            <div>
+                                <h3>🛡️ Roles y Permisos</h3>
+                                <p class="helper-text">Crea roles personalizados y controla exactamente qué módulos y acciones puede usar cada integrante.</p>
+                            </div>
+                            <button type="button" id="btn-create-role" class="btn-primary-crm">+ Crear nuevo rol</button>
+                        </div>
+
+                        <table class="crm-table">
+                            <thead>
+                                <tr>
+                                    <th>Rol</th>
+                                    <th>Permisos activos</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="roles-table-body">
+                                <tr>
+                                    <td colspan="3" class="empty-table-cell">Cargando roles…</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Generador de Código de Empresa -->
+                    <div class="config-card team-invite-card">
+                        <h3>Generar Código de Empresa</h3>
+                        <p class="helper-text">Comparte este código con un nuevo integrante para que lo ingrese al crear su cuenta.</p>
+
+                        <div class="invite-generator-row">
+                            <label class="config-field invite-role-field">
+                                <span>Rol asignado al código</span>
+                                <select id="invite-role-select">
+                                    <option value="asesor">Asesor (Prospectos, Conversaciones y Asistente IA)</option>
+                                    <option value="admin">Administrador (Acceso completo al CRM)</option>
+                                </select>
+                            </label>
+                            <button type="button" id="btn-generate-invite" class="btn-primary-crm">🔑 Generar Código</button>
+                        </div>
+                    </div>
+
+                    <!-- Códigos generados -->
+                    <div class="config-card">
+                        <h3>Códigos de Empresa Generados</h3>
+                        <table class="crm-table">
+                            <thead>
+                                <tr>
+                                    <th>Código</th>
+                                    <th>Rol</th>
+                                    <th>Estado</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="invites-table-body">
+                                <tr>
+                                    <td colspan="4" class="empty-table-cell">Cargando códigos de empresa…</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Lista de integrantes del equipo -->
+                    <div class="config-card">
+                        <h3>Integrantes del Equipo</h3>
+                        <table class="crm-table">
+                            <thead>
+                                <tr>
+                                    <th>Nombre</th>
+                                    <th>Correo</th>
+                                    <th>Rol</th>
+                                    <th>Estado</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="team-table-body">
+                                <tr>
+                                    <td colspan="5" class="empty-table-cell">Cargando integrantes del equipo…</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- =========================================================
+                     SECCIÓN: PLANTILLAS RÁPIDAS (ATAJOS / EN CONVERSACIONES)
+                     ========================================================= -->
+                <section id="sec-templates" class="settings-panel" data-manage-team hidden>
+                    <div class="panel-header">
+                        <div>
+                            <h2>⚡ Plantillas rápidas</h2>
+                            <p>Crea respuestas rápidas con atajo <code>/</code> para usar en el Buzón de Conversaciones. Puedes insertar las variables <code>{{nombre}}</code> y <code>{{empresa}}</code>.</p>
+                        </div>
+                    </div>
+
+                    <div class="config-card">
+                        <div class="card-header-row">
+                            <div>
+                                <h3>Plantillas del equipo</h3>
+                                <p class="helper-text">Todos los integrantes del espacio de trabajo pueden usar estas plantillas escribiendo <code>/</code> al inicio del mensaje.</p>
+                            </div>
+                            <button type="button" id="btn-create-template" class="btn-primary-crm">+ Nueva plantilla</button>
+                        </div>
+
+                        <table class="crm-table">
+                            <thead>
+                                <tr>
+                                    <th>Atajo</th>
+                                    <th>Título</th>
+                                    <th>Mensaje</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="templates-table-body">
+                                <tr>
+                                    <td colspan="4" class="empty-table-cell">Cargando plantillas rápidas…</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- =========================================================
+                     SECCIÓN: APARIENCIA (TEMA CLARO / OSCURO / SISTEMA) — TODOS LOS USUARIOS
+                     ========================================================= -->
+                <section id="sec-appearance" class="settings-panel active">
+                    <div class="panel-header">
+                        <div>
+                            <h2>🎨 Apariencia</h2>
+                            <p>Elige cómo quieres ver el CRM. El cambio se aplica al instante y se guarda en este dispositivo.</p>
+                        </div>
+                    </div>
+
+                    <div class="config-card">
+                        <h3>Tema de la interfaz</h3>
+                        <p class="helper-text">Piedra Cálida: alto contraste, pensada para leer cómodo todo el día.</p>
+
+                        <div class="theme-options" role="radiogroup" aria-label="Tema de la interfaz">
+
+                            <button type="button" class="theme-card" role="radio" aria-checked="false" data-theme-option="light">
+                                <span class="theme-preview" aria-hidden="true">
+                                    <span class="pv" data-pv="light">
+                                        <span class="pv-rail"><i class="pv-logo"></i><i class="pv-nav"></i><i class="pv-nav pv-nav-active"></i><i class="pv-nav"></i></span>
+                                        <span class="pv-main"><i class="pv-top"></i><span class="pv-cols"><i class="pv-card"></i><i class="pv-card"></i></span><i class="pv-btn"></i></span>
+                                    </span>
+                                </span>
+                                <span class="theme-card-info">
+                                    <span class="theme-card-title">☀️ Claro</span>
+                                    <span class="theme-card-desc">Fondos cálidos y texto oscuro.</span>
+                                </span>
+                                <span class="theme-check" aria-hidden="true">✓</span>
+                            </button>
+
+                            <button type="button" class="theme-card" role="radio" aria-checked="false" data-theme-option="dark">
+                                <span class="theme-preview" aria-hidden="true">
+                                    <span class="pv" data-pv="dark">
+                                        <span class="pv-rail"><i class="pv-logo"></i><i class="pv-nav"></i><i class="pv-nav pv-nav-active"></i><i class="pv-nav"></i></span>
+                                        <span class="pv-main"><i class="pv-top"></i><span class="pv-cols"><i class="pv-card"></i><i class="pv-card"></i></span><i class="pv-btn"></i></span>
+                                    </span>
+                                </span>
+                                <span class="theme-card-info">
+                                    <span class="theme-card-title">🌙 Oscuro</span>
+                                    <span class="theme-card-desc">Menos brillo, ideal de noche.</span>
+                                </span>
+                                <span class="theme-check" aria-hidden="true">✓</span>
+                            </button>
+
+                            <button type="button" class="theme-card" role="radio" aria-checked="false" data-theme-option="system">
+                                <span class="theme-preview" aria-hidden="true">
+                                    <span class="pv" data-pv="light">
+                                        <span class="pv-rail"><i class="pv-logo"></i><i class="pv-nav"></i><i class="pv-nav pv-nav-active"></i><i class="pv-nav"></i></span>
+                                        <span class="pv-main"><i class="pv-top"></i><span class="pv-cols"><i class="pv-card"></i><i class="pv-card"></i></span><i class="pv-btn"></i></span>
+                                    </span>
+                                    <span class="pv pv-split" data-pv="dark">
+                                        <span class="pv-rail"><i class="pv-logo"></i><i class="pv-nav"></i><i class="pv-nav pv-nav-active"></i><i class="pv-nav"></i></span>
+                                        <span class="pv-main"><i class="pv-top"></i><span class="pv-cols"><i class="pv-card"></i><i class="pv-card"></i></span><i class="pv-btn"></i></span>
+                                    </span>
+                                </span>
+                                <span class="theme-card-info">
+                                    <span class="theme-card-title">💻 Sistema (Automático)</span>
+                                    <span class="theme-card-desc">Sigue el tema de tu dispositivo.</span>
+                                </span>
+                                <span class="theme-check" aria-hidden="true">✓</span>
+                            </button>
+
+                        </div>
+                        <p class="helper-text theme-current-note" id="theme-current-note" aria-live="polite"></p>
+                    </div>
+                </section>
+
+            </main>
+        </div>
+    </div>
+
+    <!-- MODAL CONSTRUCTOR / EDITOR DE ROLES -->
+    <div class="modal-overlay" id="modal-role-editor" hidden>
+        <div class="modal-box role-modal-box">
+            <div class="modal-header">
+                <h2 id="role-modal-title">Crear nuevo rol</h2>
+                <button type="button" id="btn-close-role-modal" class="btn-close" aria-label="Cerrar">✕</button>
+            </div>
+            <form id="form-role-editor" class="modal-form">
+                <input type="hidden" id="role-edit-id" value="">
+                <label class="config-field">
+                    <span>Nombre del rol</span>
+                    <input type="text" id="role-name-input" placeholder="Ej. Supervisor Comercial, Soporte, Cerrador" maxlength="50" required>
+                </label>
+
+                <div class="role-perms-groups" id="role-perms-groups"></div>
+
+                <div class="modal-actions">
+                    <button type="button" id="btn-cancel-role-modal" class="btn-secondary">Cancelar</button>
+                    <button type="submit" id="btn-save-role" class="btn-primary-crm">Guardar Rol</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL CREAR / EDITAR PLANTILLA RÁPIDA -->
+    <div class="modal-overlay" id="modal-template-editor" hidden>
+        <div class="modal-box role-modal-box">
+            <div class="modal-header">
+                <h2 id="template-modal-title">Nueva plantilla rápida</h2>
+                <button type="button" id="btn-close-template-modal" class="btn-close" aria-label="Cerrar">✕</button>
+            </div>
+            <form id="form-template-editor" class="modal-form">
+                <input type="hidden" id="template-edit-id" value="">
+                <div class="form-grid-2">
+                    <label class="config-field">
+                        <span>Título</span>
+                        <input type="text" id="template-title-input" placeholder="Ej. Enviar enlace de agenda" maxlength="80" required>
+                    </label>
+                    <label class="config-field">
+                        <span>Atajo (sin espacios)</span>
+                        <div class="shortcut-input-wrap">
+                            <span class="shortcut-prefix" aria-hidden="true">/</span>
+                            <input type="text" id="template-shortcut-input" placeholder="agenda" maxlength="32" required>
+                        </div>
+                    </label>
+                </div>
+
+                <label class="config-field">
+                    <span>Texto de la plantilla</span>
+                    <textarea id="template-body-input" rows="5" maxlength="2000" placeholder="¡Hola {{nombre}}! Te comparto los detalles para {{empresa}}..." required></textarea>
+                </label>
+
+                <div class="template-vars-bar">
+                    <span class="template-vars-label">Insertar variable:</span>
+                    <button type="button" class="template-var-chip" data-template-var="{{nombre}}">{{nombre}}</button>
+                    <button type="button" class="template-var-chip" data-template-var="{{empresa}}">{{empresa}}</button>
+                </div>
+
+                <div class="template-preview-box">
+                    <span class="template-preview-label">Vista previa (Ana · Empresa Demo)</span>
+                    <p class="template-preview-text" id="template-live-preview">Escribe el mensaje para ver cómo lo recibirá el cliente…</p>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" id="btn-cancel-template-modal" class="btn-secondary">Cancelar</button>
+                    <button type="submit" id="btn-save-template" class="btn-primary-crm">Guardar Plantilla</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="crmUI.js"></script>
+    <script src="crmStore.js"></script>
+    <script src="nav.js"></script>
+    <script src="auth-guard.js"></script>
+    <script src="settings.js"></script>
+</body>
+</html>

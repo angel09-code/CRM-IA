@@ -1,0 +1,437 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users
+// Document ID: {uid} (Firebase Auth UID)
+// Fields:
+//   - uid: string (required, immutable once set, == {uid})
+//   - workspaceId: string (required, 1..128 chars, immutable once set; on create must equal {uid} for new workspace or match a valid unused invite; legacy docs without workspaceId may migrate to workspaceId == uid with role == 'admin')
+//   - role: string (optional for legacy docs, custom role ID matching ^[a-zA-Z0-9_-]{1,64}$ e.g. 'admin' | 'asesor', immutable for self-updates once set; updatable by workspace admin or manage_team member for other non-owner members without admin escalation)
+//   - inviteCode: string (optional, <= 64 chars; required on create when joining an existing workspace via invite)
+//   - name: string (optional, <= 200 chars)
+//   - company: string (optional, <= 200 chars)
+//   - email: string (optional, <= 254 chars)
+//   - createdAt / updatedAt: timestamp or number (optional)
+//
+// Collection: invites
+// Document ID: {code} (invite code string)
+// Fields:
+//   - workspaceId: string (required, 1..128 chars, immutable)
+//   - role: string (required, custom role ID matching ^[a-zA-Z0-9_-]{1,64}$ e.g. 'admin' | 'asesor', immutable)
+//   - createdBy: string (required, 1..128 chars, == creator uid, immutable)
+//   - used: bool (required, false on create, transitions false -> true on update)
+//   - usedBy: string | null (optional on create, == redeemer uid on update)
+//   - code / company / workspaceName / email: string (optional, bounded)
+//   - createdAt / usedAt / expiresAt: timestamp or number (optional)
+//
+// Collection: workspaces
+// Document ID: {workspaceId}
+// Fields:
+//   - ownerUid: string (required, 1..128 chars, == creator uid on create, immutable once set)
+//   - name: string (optional, <= 200 chars)
+//   - createdAt / updatedAt: timestamp or number (optional)
+//
+// Subcollection: workspaces/{workspaceId}/members/{memberUid}
+// Fields:
+//   - uid: string (required, == {memberUid})
+//   - role: string (optional, custom role ID matching ^[a-zA-Z0-9_-]{1,64}$ e.g. 'admin' | 'asesor'; immutable for self-updates once set)
+//   - name: string (optional, <= 200 chars)
+//   - email: string (optional, <= 254 chars)
+//   - updatedAt / createdAt: timestamp or number (optional)
+//
+// Subcollection: workspaces/{workspaceId}/leads/{leadId}
+//   - CRM lead/contact documents (read/create/update by workspace members, delete by workspace admin or role with delete_leads)
+//
+// Subcollection: workspaces/{workspaceId}/stages/{stageId}
+//   - Pipeline stage documents (read/create/update by workspace members, delete by workspace admin only)
+//
+// Subcollection: workspaces/{workspaceId}/settings/{settingId}
+//   - Workspace configuration (read by workspace members, write by workspace admin or role with manage_team)
+//
+// Subcollection: workspaces/{workspaceId}/agents/{agentId}
+//   - AI Knowledge Base & Quick Replies (read by workspace members, create/update by workspace admin or role with manage_bots/manage_phase0/manage_knowledge;
+//     exception: `copilot` doc allows create/update by any workspace member for AI Assistant chat history, delete admin-only)
+//
+// Subcollection: workspaces/{workspaceId}/presence/{presenceId}
+// Document ID: {leadId}_{uid}
+// Fields:
+//   - leadId: string (required, 1..128 chars, immutable)
+//   - uid: string (required, 1..128 chars, == request.auth.uid, immutable)
+//   - name: string (optional, <= 200 chars)
+//   - isTyping: bool (required)
+//   - lastSeen: number (required, int/float > 0, e.g. Date.now())
+//   - Read by workspace members; create/update by workspace member for own presence doc; delete by owner or workspace admin
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function hasUserDoc() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function belongsToWorkspace(workspaceId) {
+      return hasUserDoc() && userDoc().data.workspaceId == workspaceId;
+    }
+
+    // Treating workspace owner (uid == workspaceId) and missing `role` as admin preserves owners and legacy users without breaking access.
+    function isWorkspaceAdmin(workspaceId) {
+      return belongsToWorkspace(workspaceId)
+        && (request.auth.uid == workspaceId
+          || userDoc().data.role == 'admin'
+          || !('role' in userDoc().data));
+    }
+
+    function rolesDoc(workspaceId) {
+      return get(/databases/$(database)/documents/workspaces/$(workspaceId)/settings/roles);
+    }
+
+    function roleHasPermission(rolesData, roleId, permKey) {
+      return 'roles' in rolesData
+        && rolesData.roles is map
+        && roleId in rolesData.roles
+        && rolesData.roles[roleId] is map
+        && 'permissions' in rolesData.roles[roleId]
+        && rolesData.roles[roleId].permissions is map
+        && permKey in rolesData.roles[roleId].permissions
+        && rolesData.roles[roleId].permissions[permKey] == true;
+    }
+
+    function hasRolePermission(workspaceId, permKey) {
+      return isWorkspaceAdmin(workspaceId)
+        || (belongsToWorkspace(workspaceId)
+          && 'role' in userDoc().data
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/settings/roles)
+          && roleHasPermission(rolesDoc(workspaceId).data, userDoc().data.role, permKey));
+    }
+
+    function canManageTeam(workspaceId) {
+      return isWorkspaceAdmin(workspaceId) || hasRolePermission(workspaceId, 'manage_team');
+    }
+
+    function inviteMatchesUserCreate(invite, data) {
+      return invite.data.used == false
+        && invite.data.workspaceId == data.workspaceId
+        && invite.data.role == data.role;
+    }
+
+    function hasValidInviteForUserCreate(data) {
+      return 'inviteCode' in data
+        && isNonEmptyString(data.inviteCode, 64)
+        && !data.inviteCode.matches('.*/.*')
+        && 'role' in data
+        && exists(/databases/$(database)/documents/invites/$(data.inviteCode))
+        && inviteMatchesUserCreate(
+          get(/databases/$(database)/documents/invites/$(data.inviteCode)),
+          data
+        );
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    function isOptionalBoundedString(data, field, maxLen) {
+      return !(field in data)
+        || data[field] == null
+        || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidRole(role) {
+      return role is string
+        && role.size() > 0
+        && role.size() <= 64
+        && role.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    // ===============================================================
+    // Domain Validators (used in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidUser(data, uid) {
+      return data.size() <= 30
+        && data.uid == uid
+        && isNonEmptyString(data.workspaceId, 128)
+        && (!('role' in data) || isValidRole(data.role))
+        && isOptionalBoundedString(data, 'inviteCode', 64)
+        && isOptionalBoundedString(data, 'name', 200)
+        && isOptionalBoundedString(data, 'company', 200)
+        && isOptionalBoundedString(data, 'email', 254);
+    }
+
+    function isValidInvite(data) {
+      return data.size() <= 20
+        && isNonEmptyString(data.workspaceId, 128)
+        && isValidRole(data.role)
+        && isNonEmptyString(data.createdBy, 128)
+        && data.used is bool
+        && isOptionalBoundedString(data, 'usedBy', 128)
+        && isOptionalBoundedString(data, 'code', 64)
+        && isOptionalBoundedString(data, 'company', 200)
+        && isOptionalBoundedString(data, 'workspaceName', 200)
+        && isOptionalBoundedString(data, 'email', 254);
+    }
+
+    function isValidWorkspace(data) {
+      return data.size() <= 30
+        && isNonEmptyString(data.ownerUid, 128)
+        && isOptionalBoundedString(data, 'name', 200);
+    }
+
+    function isValidMember(data, memberUid) {
+      return data.size() <= 20
+        && data.uid == memberUid
+        && (!('role' in data) || isValidRole(data.role))
+        && isOptionalBoundedString(data, 'name', 200)
+        && isOptionalBoundedString(data, 'email', 254);
+    }
+
+    function isValidLead(data) {
+      return data.size() <= 100
+        && isOptionalBoundedString(data, 'name', 200)
+        && isOptionalBoundedString(data, 'email', 254)
+        && isOptionalBoundedString(data, 'phone', 64)
+        && isOptionalBoundedString(data, 'company', 200)
+        && isOptionalBoundedString(data, 'notes', 20000)
+        && (!('tags' in data) || data.tags == null || (data.tags is list && data.tags.size() <= 100));
+    }
+
+    function isValidStage(data) {
+      return data.size() <= 30
+        && isOptionalBoundedString(data, 'key', 100)
+        && isOptionalBoundedString(data, 'name', 120)
+        && isOptionalBoundedString(data, 'label', 120)
+        && isOptionalBoundedString(data, 'color', 40);
+    }
+
+    function isValidSettings(data) {
+      return data.size() <= 100;
+    }
+
+    function isValidAgentDoc(data) {
+      return data.size() <= 100;
+    }
+
+    function isValidPresence(data, presenceId) {
+      return data.keys().hasOnly(['leadId', 'uid', 'name', 'isTyping', 'lastSeen'])
+        && data.keys().hasAll(['leadId', 'uid', 'isTyping', 'lastSeen'])
+        && isNonEmptyString(data.leadId, 128)
+        && isNonEmptyString(data.uid, 128)
+        && data.uid == request.auth.uid
+        && presenceId == data.leadId + '_' + request.auth.uid
+        && isOptionalBoundedString(data, 'name', 200)
+        && data.isTyping is bool
+        && (data.lastSeen is int || data.lastSeen is float)
+        && data.lastSeen > 0;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Perfil del usuario autenticado (PII estrictamente privado al propietario)
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+
+      allow create: if isOwner(uid)
+        && isValidUser(request.resource.data, uid)
+        && (
+          // Path A: Nuevo creador de workspace / auto-aprovisionamiento
+          (request.resource.data.workspaceId == uid
+            && (!('role' in request.resource.data) || request.resource.data.role == 'admin'))
+          // Path B: Miembro invitado mediante invitación válida sin usar
+          || hasValidInviteForUserCreate(request.resource.data)
+        );
+
+      allow update: if (
+          isOwner(uid)
+          && isValidUser(request.resource.data, uid)
+          // uid inmutable una vez establecido
+          && ('uid' in resource.data
+            ? request.resource.data.uid == resource.data.uid
+            : request.resource.data.uid == uid)
+          // workspaceId inmutable si ya existe; migración legacy permitida solo a workspace propio con rol admin
+          && (('workspaceId' in resource.data && request.resource.data.workspaceId == resource.data.workspaceId)
+            || (!('workspaceId' in resource.data)
+              && request.resource.data.workspaceId == uid
+              && request.resource.data.role == 'admin'))
+          // Sin escalación de rol si ya existe un rol asignado (ni eliminación del campo role)
+          && (!('role' in resource.data)
+            || ('role' in request.resource.data && request.resource.data.role == resource.data.role))
+        ) || (
+          // Un administrador o miembro con permiso manage_team puede actualizar únicamente el rol (y updatedAt) de otro miembro no propietario
+          'workspaceId' in resource.data
+          && canManageTeam(resource.data.workspaceId)
+          && uid != request.auth.uid
+          && uid != resource.data.workspaceId
+          && (isWorkspaceAdmin(resource.data.workspaceId)
+            || (('role' in resource.data && resource.data.role != 'admin')
+              && request.resource.data.role != 'admin'))
+          && isValidUser(request.resource.data, uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'updatedAt'])
+          && 'role' in request.resource.data
+          && isValidRole(request.resource.data.role)
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.workspaceId == resource.data.workspaceId
+        );
+
+      allow delete: if false;
+    }
+
+    // Códigos de invitación de empresa para unirse a un workspace
+    match /invites/{code} {
+      // Un usuario recién registrado y autenticado consulta un código específico por ID
+      allow get: if isSignedIn();
+
+      // Administradores o miembros con permiso manage_team pueden listar sus invitaciones (con where('workspaceId', '==', myWorkspaceId))
+      allow list: if isSignedIn()
+        && hasUserDoc()
+        && canManageTeam(resource.data.workspaceId);
+
+      // Administradores o miembros con permiso manage_team pueden crear invitaciones sin usar (sin escalar a admin si no es admin)
+      allow create: if isSignedIn()
+        && isValidInvite(request.resource.data)
+        && canManageTeam(request.resource.data.workspaceId)
+        && (isWorkspaceAdmin(request.resource.data.workspaceId)
+          || request.resource.data.role != 'admin')
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.used == false;
+
+      // El usuario invitado puede marcar la invitación como usada sin alterar workspaceId, role ni createdBy
+      allow update: if isSignedIn()
+        && isValidInvite(request.resource.data)
+        && resource.data.used == false
+        && request.resource.data.used == true
+        && request.resource.data.usedBy == request.auth.uid
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.createdBy == resource.data.createdBy;
+
+      // Administradores o miembros con permiso manage_team pueden revocar invitaciones
+      allow delete: if isSignedIn()
+        && canManageTeam(resource.data.workspaceId);
+    }
+
+    // Workspace compartido y sus subcolecciones del CRM
+    match /workspaces/{workspaceId} {
+      allow read: if belongsToWorkspace(workspaceId);
+
+      allow create: if belongsToWorkspace(workspaceId)
+        && isValidWorkspace(request.resource.data)
+        && request.resource.data.ownerUid == request.auth.uid;
+
+      allow update: if belongsToWorkspace(workspaceId)
+        && isValidWorkspace(request.resource.data)
+        && (!('ownerUid' in resource.data) || request.resource.data.ownerUid == resource.data.ownerUid);
+
+      allow delete: if false;
+
+      // Miembros del equipo en el workspace
+      match /members/{memberUid} {
+        allow read: if belongsToWorkspace(workspaceId);
+
+        allow create: if belongsToWorkspace(workspaceId)
+          && isValidMember(request.resource.data, memberUid)
+          && (request.auth.uid == memberUid
+            || isWorkspaceAdmin(workspaceId)
+            || (canManageTeam(workspaceId)
+              && memberUid != workspaceId
+              && (!('role' in request.resource.data) || request.resource.data.role != 'admin')));
+
+        allow update: if belongsToWorkspace(workspaceId)
+          && isValidMember(request.resource.data, memberUid)
+          && (isWorkspaceAdmin(workspaceId)
+            || (request.auth.uid == memberUid
+              && (!('role' in resource.data)
+                || ('role' in request.resource.data && request.resource.data.role == resource.data.role)))
+            || (canManageTeam(workspaceId)
+              && request.auth.uid != memberUid
+              && memberUid != workspaceId
+              && ('role' in resource.data && resource.data.role != 'admin')
+              && (!('role' in request.resource.data) || request.resource.data.role != 'admin')));
+
+        allow delete: if isWorkspaceAdmin(workspaceId)
+          || (canManageTeam(workspaceId)
+            && memberUid != workspaceId
+            && ('role' in resource.data && resource.data.role != 'admin'));
+      }
+
+      // Leads / Contactos (eliminación solo admin o rol con delete_leads)
+      match /leads/{leadId} {
+        allow read: if belongsToWorkspace(workspaceId);
+        allow create, update: if belongsToWorkspace(workspaceId)
+          && isValidLead(request.resource.data);
+        allow delete: if hasRolePermission(workspaceId, 'delete_leads');
+      }
+
+      // Etapas del pipeline (asesor no puede eliminar)
+      match /stages/{stageId} {
+        allow read: if belongsToWorkspace(workspaceId);
+        allow create, update: if belongsToWorkspace(workspaceId)
+          && isValidStage(request.resource.data);
+        allow delete: if isWorkspaceAdmin(workspaceId);
+      }
+
+      // Configuración del workspace (lectura para miembros, escritura para admin o rol con manage_team)
+      match /settings/{settingId} {
+        allow read: if belongsToWorkspace(workspaceId);
+        allow create, update: if canManageTeam(workspaceId)
+          && isValidSettings(request.resource.data);
+        allow delete: if canManageTeam(workspaceId);
+      }
+
+      // Base de Conocimiento y Respuestas Rápidas (lectura para miembros; escritura para admin o roles con manage_bots/manage_phase0/manage_knowledge;
+      // excepción explícita: 'copilot' permite create/update a cualquier miembro del workspace para historial del Asistente IA)
+      match /agents/{agentId} {
+        allow read: if belongsToWorkspace(workspaceId);
+        allow create, update: if (hasRolePermission(workspaceId, 'manage_bots')
+            || hasRolePermission(workspaceId, 'manage_phase0')
+            || hasRolePermission(workspaceId, 'manage_knowledge')
+            || (agentId == 'copilot' && belongsToWorkspace(workspaceId)))
+          && isValidAgentDoc(request.resource.data);
+        allow delete: if isWorkspaceAdmin(workspaceId);
+      }
+
+      // Presencia en tiempo real del chat por lead (ID: {leadId}_{uid})
+      match /presence/{presenceId} {
+        allow read: if belongsToWorkspace(workspaceId);
+
+        allow create: if belongsToWorkspace(workspaceId)
+          && isValidPresence(request.resource.data, presenceId);
+
+        allow update: if belongsToWorkspace(workspaceId)
+          && isValidPresence(request.resource.data, presenceId)
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.leadId == resource.data.leadId;
+
+        allow delete: if belongsToWorkspace(workspaceId)
+          && (resource.data.uid == request.auth.uid || isWorkspaceAdmin(workspaceId));
+      }
+    }
+
+    // Denegar cualquier otra ruta por defecto
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

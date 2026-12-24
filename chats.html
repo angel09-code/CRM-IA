@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <script src="theme.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buzón Unificado IA | CRM Inteligente</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="pipeline.css">
+    <link rel="stylesheet" href="chats.css">
+    <link rel="stylesheet" href="copilot-widget.css">
+    <link rel="stylesheet" href="theme.css">
+</head>
+<body class="crm-app">
+
+    <!-- =====================================================================
+         1. BARRA LATERAL DE NAVEGACIÓN (LEFT RAIL UNIFICADO)
+         ===================================================================== -->
+    <aside class="left-rail">
+        <a href="index.html" class="rail-logo" title="CRM Inteligente">IA</a>
+
+        <nav class="rail-nav">
+            <a href="dashboard.html" class="rail-item" title="Panel principal y métricas">
+                <span class="rail-icon">📊</span>
+                <span class="rail-label">Panel principal</span>
+            </a>
+            <a href="pipeline.html" class="rail-item" title="Embudo de Ventas">
+                <span class="rail-icon">🎯</span>
+                <span class="rail-label">Prospectos</span>
+            </a>
+            <a href="chats.html" class="rail-item active" title="Buzón Unificado">
+                <span class="rail-icon">💬</span>
+                <span class="rail-label">Conversaciones</span>
+                <span class="rail-badge" id="total-unread-badge" style="display:none">0</span>
+            </a>
+            <a href="contacts.html" class="rail-item" title="Base de Contactos">
+                <span class="rail-icon">👥</span>
+                <span class="rail-label">Contactos</span>
+            </a>
+            <a href="ai-agents.html" class="rail-item" title="Automatizaciones y Asistentes IA">
+                <span class="rail-icon">🤖</span>
+                <span class="rail-label">Asistentes IA</span>
+            </a>
+            <a href="settings.html" class="rail-item" title="Configuración del Sistema">
+                <span class="rail-icon">⚙️</span>
+                <span class="rail-label">Ajustes</span>
+            </a>
+        </nav>
+
+        <div class="rail-bottom">
+            <div class="rail-avatar" title="Administrador">AG</div>
+        </div>
+    </aside>
+
+    <!-- =====================================================================
+         2. ESPACIO DE TRABAJO DE CHATS (ESTRUCTURA DE 3 COLUMNAS ESTILO KOMMO)
+         ===================================================================== -->
+    <div class="crm-main inbox-workspace">
+
+        <!-- COLUMNA 1: LISTA DE CONVERSACIONES Y FILTROS DE CANAL -->
+        <section class="inbox-list-panel">
+            <div class="inbox-list-header">
+                <div class="inbox-title-row">
+                    <h1>Conversaciones</h1>
+                </div>
+
+                <div class="inbox-search">
+                    <span>🔍</span>
+                    <input type="text" id="chat-search-input" placeholder="Buscar cliente o mensaje...">
+                </div>
+
+                <div class="channel-filters" id="channel-filters">
+                    <button class="filter-chip active" data-channel="all">Todos</button>
+                    <button class="filter-chip" data-channel="WhatsApp">WhatsApp</button>
+                    <button class="filter-chip" data-channel="telegram">Telegram</button>
+                    <button class="filter-chip" data-channel="Instagram">Instagram</button>
+                    <button class="filter-chip" data-channel="TikTok">TikTok</button>
+                </div>
+
+                <div class="channel-filters" id="owner-filters">
+                    <button type="button" class="filter-chip active" data-owner-filter="all">Todos</button>
+                    <button type="button" class="filter-chip" data-owner-filter="unread">Sin leer</button>
+                    <button type="button" class="filter-chip" data-owner-filter="handoff">🤝 Esperando asesor</button>
+                    <button type="button" class="filter-chip" data-owner-filter="mine">Mis prospectos</button>
+                    <button type="button" class="filter-chip" data-owner-filter="unassigned">Sin asignar</button>
+                </div>
+            </div>
+
+            <div class="conversations-scroll" id="conversations-list"></div>
+        </section>
+
+        <!-- COLUMNA 2: VENTANA CENTRAL DE CONVERSACIÓN EN VIVO -->
+        <section class="chat-stage-panel">
+            <header class="chat-stage-header">
+                <div class="active-contact-info">
+                    <button type="button" id="btn-toggle-list-panel" class="btn-panel-toggle" title="Ocultar/mostrar lista de conversaciones" aria-label="Ocultar o mostrar lista de conversaciones" aria-expanded="true">☰</button>
+                    <div class="stage-avatar wa" id="active-chat-avatar">--</div>
+                    <div class="active-contact-text">
+                        <div class="active-name-row">
+                            <h2 id="active-chat-name">Cargando…</h2>
+                            <span class="channel-tag wa" id="active-chat-channel">CRM</span>
+                        </div>
+                        <span class="active-subtext" id="active-chat-company">Sincronizando conversaciones…</span>
+                    </div>
+                </div>
+
+                <div class="chat-header-actions">
+                    <label class="bot-switch-label" title="Permitir que el Asistente IA responda automáticamente esta conversación">
+                        <input type="checkbox" id="thread-ai-autopilot" checked>
+                        <span>Asistente IA</span>
+                    </label>
+                    <a href="pipeline.html" id="btn-view-in-pipeline" class="btn-secondary">Ver en Embudo ↗</a>
+                    <button type="button" id="btn-toggle-ctx-panel" class="btn-panel-toggle" title="Mostrar/ocultar ficha del prospecto" aria-label="Mostrar u ocultar ficha del prospecto" aria-expanded="true">◫</button>
+                </div>
+            </header>
+
+            <!-- Historial de burbujas de mensajes -->
+            <div class="messages-viewport" id="messages-viewport">
+                <!-- Los mensajes se cargan dinámicamente desde chats.js -->
+            </div>
+
+            <!-- Caja de envío de mensajes (2 filas: textarea 100% + barra de acciones) -->
+            <footer class="chat-composer-box">
+                <div class="templates-popover" id="templates-popover" role="listbox" aria-label="Plantillas rápidas" hidden>
+                    <div class="templates-popover-header">
+                        <span>⚡ Plantillas rápidas</span>
+                        <span class="templates-popover-hint">Escribe /atajo para filtrar</span>
+                    </div>
+                    <div class="templates-popover-list" id="templates-popover-list"></div>
+                    <div class="templates-popover-footer">
+                        <a href="settings.html?section=templates" class="templates-manage-link">⚙️ Gestionar en Ajustes</a>
+                    </div>
+                </div>
+                <div class="composer-input-row">
+                    <textarea id="chat-message-input" rows="2" placeholder="Sin conversación seleccionada..."></textarea>
+                </div>
+                <div class="composer-actions-bar">
+                    <div class="composer-actions-left" id="composer-actions-left">
+                        <button type="button" class="btn-icon-tool" id="btn-attach-template" title="Insertar plantilla rápida (o escribe /)">⚡</button>
+                        <button type="button" id="btn-ai-suggest-reply" class="ai-chip-btn ai-chip-primary">✦ Sugerir respuesta IA</button>
+                    </div>
+                    <div class="composer-actions-right">
+                        <button type="button" id="btn-send-whatsapp" class="btn-whatsapp-quick btn-channel-external channel-whatsapp" title="Abrir y enviar por WhatsApp">💬 WhatsApp ↗</button>
+                        <button type="button" id="btn-send-chat" class="btn-primary-crm">Enviar ➤</button>
+                    </div>
+                </div>
+            </footer>
+        </section>
+
+        <!-- COLUMNA 3: CONTEXTO DEL PROSPECTO Y ACCIONES RÁPIDAS DEL CRM -->
+        <aside class="chat-context-panel" id="chat-context-panel">
+            <div class="context-header">
+                <h3>Ficha del Prospecto</h3>
+                <div class="context-header-right">
+                    <button type="button" id="btn-close-ctx-panel" class="btn-panel-toggle btn-close-ctx" title="Ocultar ficha del prospecto" aria-label="Ocultar ficha del prospecto">✕</button>
+                </div>
+            </div>
+
+            <div class="context-card">
+                <div class="context-card-head">
+                    <h4>Datos del prospecto</h4>
+                    <button type="button" id="btn-ai-autofill-lead" class="btn-ai-mini" title="Detectar empresa, correo, teléfono y valor desde la conversación" hidden disabled>✦ Autocompletar ficha</button>
+                </div>
+
+                <label class="ctx-field">
+                    <span>Etapa en el Embudo</span>
+                    <select id="ctx-stage-select"></select>
+                </label>
+
+                <label class="ctx-field">
+                    <span>Responsable</span>
+                    <select id="ctx-owner-select">
+                        <option value="">Sin asignar</option>
+                    </select>
+                </label>
+
+                <label class="ctx-field">
+                    <span>Valor Estimado ($ MXN)</span>
+                    <input type="number" id="ctx-deal-value" value="0">
+                </label>
+
+                <label class="ctx-field">
+                    <span id="ctx-contact-channel-label">Teléfono de WhatsApp</span>
+                    <input type="text" id="ctx-phone" value="" readonly>
+                </label>
+
+                <label class="ctx-field" id="ctx-extra-phone-field" hidden>
+                    <span>Teléfono</span>
+                    <input type="text" id="ctx-extra-phone" value="" readonly>
+                </label>
+
+                <button type="button" id="btn-update-ctx" class="btn-primary-crm full-width">Actualizar Prospecto</button>
+            </div>
+
+            <div class="context-card">
+                <div class="context-card-head">
+                    <h4>Resumen Inteligente IA</h4>
+                    <button type="button" id="btn-refresh-ai-summary" class="btn-ai-mini" title="Generar resumen y nivel de interés con IA" disabled>✦ Analizar</button>
+                </div>
+                <p class="ai-summary-text" id="ctx-ai-summary">Sin resumen disponible.</p>
+            </div>
+
+            <div class="context-card">
+                <h4>Tarea de Seguimiento</h4>
+                <div class="quick-task-row">
+                    <input type="text" id="ctx-task-input" placeholder="Ej. Llamar mañana 10:00 AM">
+                    <button type="button" id="btn-add-ctx-task" class="btn-secondary">+</button>
+                </div>
+                <ul class="ctx-tasks-list" id="ctx-tasks-list"></ul>
+            </div>
+        </aside>
+
+        <div class="chat-ctx-backdrop" id="chat-ctx-backdrop" hidden></div>
+
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="crmUI.js"></script>
+    <script src="crmStore.js"></script>
+    <script src="nav.js"></script>
+    <script src="auth-guard.js"></script>
+    <script src="aiService.js"></script>
+    <script src="chats.js"></script>
+    <script src="copilot-widget.js"></script>
+</body>
+</html>

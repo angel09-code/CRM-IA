@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <script src="theme.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel principal | CRM Inteligente</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="pipeline.css">
+    <link rel="stylesheet" href="dashboard.css">
+    <link rel="stylesheet" href="copilot-widget.css">
+    <link rel="stylesheet" href="theme.css">
+</head>
+<body class="crm-app">
+
+    <!-- =====================================================================
+         1. BARRA LATERAL DE NAVEGACIÓN
+         ===================================================================== -->
+    <aside class="left-rail">
+        <a href="dashboard.html" class="rail-logo" title="Dashboard CRM">IA</a>
+
+        <nav class="rail-nav">
+            <a href="dashboard.html" class="rail-item active" title="Panel principal y métricas">
+                <span class="rail-icon">📊</span>
+                <span class="rail-label">Panel principal</span>
+            </a>
+            <a href="pipeline.html" class="rail-item" title="Embudo de Ventas">
+                <span class="rail-icon">🎯</span>
+                <span class="rail-label">Prospectos</span>
+            </a>
+            <a href="chats.html" class="rail-item" title="Buzón Unificado">
+                <span class="rail-icon">💬</span>
+                <span class="rail-label">Chats</span>
+                <span class="rail-badge" style="display:none">0</span>
+            </a>
+            <a href="contacts.html" class="rail-item" title="Base de Contactos">
+                <span class="rail-icon">👥</span>
+                <span class="rail-label">Contactos</span>
+            </a>
+            <a href="ai-agents.html" class="rail-item" title="Automatizaciones y Bots IA">
+                <span class="rail-icon">🤖</span>
+                <span class="rail-label">IA & Bots</span>
+            </a>
+            <a href="settings.html" class="rail-item" title="Configuración del Sistema">
+                <span class="rail-icon">⚙️</span>
+                <span class="rail-label">Ajustes</span>
+            </a>
+        </nav>
+
+        <div class="rail-bottom">
+            <div class="rail-avatar" title="Administrador">AG</div>
+        </div>
+    </aside>
+
+    <!-- =====================================================================
+         2. CONTENEDOR PRINCIPAL DEL DASHBOARD
+         ===================================================================== -->
+    <div class="crm-main">
+
+        <!-- BARRA SUPERIOR COMPACTA CON SALUDO Y ACCIONES -->
+        <header class="crm-topbar dashboard-topbar">
+            <div class="topbar-left dashboard-greeting-block">
+                <div class="dashboard-greeting-row">
+                    <h1 class="page-heading" id="greeting">Buenos días 👋</h1>
+                </div>
+                <p class="dashboard-greeting-subtitle" id="welcome-subtitle">Aquí está el resumen de tu CRM hoy.</p>
+            </div>
+            <div class="topbar-right dashboard-topbar-actions">
+                <div class="scope-filter-group" id="dashboard-scope-filter" role="group" aria-label="Filtrar alcance del panel principal">
+                    <button type="button" class="scope-filter-btn active" data-scope="all">Todo el equipo</button>
+                    <button type="button" class="scope-filter-btn" data-scope="mine">Mis prospectos</button>
+                    <button type="button" class="scope-filter-btn" data-scope="unassigned">Sin asignar</button>
+                </div>
+                <button type="button" id="btn-executive-summary" class="btn-secondary" title="Generar resumen ejecutivo con el Asistente IA" hidden>✦ Resumen ejecutivo</button>
+                <a href="pipeline.html?new=1" class="btn-primary-crm">+ Nuevo Prospecto</a>
+            </div>
+        </header>
+
+        <!-- ESPACIO DE TRABAJO DEL DASHBOARD -->
+        <main class="dashboard-workspace">
+
+            <!-- GRID DE 4 KPIs (inyectados por JS) -->
+            <section class="kpi-grid" id="kpi-grid"></section>
+
+            <!-- CUERPO DE 2 COLUMNAS -->
+            <div class="dashboard-body">
+
+                <!-- COLUMNA IZQUIERDA (2/3) -->
+                <div class="dashboard-col-left">
+
+                    <section class="dash-card">
+                        <div class="dash-card-header">
+                            <h2>📊 Embudo por Etapa</h2>
+                            <a href="pipeline.html" class="dash-card-link">Ver embudo completo →</a>
+                        </div>
+                        <div class="pipeline-bars" id="pipeline-bars"></div>
+                    </section>
+
+                    <section class="dash-card">
+                        <div class="dash-card-header">
+                            <h2>🔥 Prospectos Calientes Hoy</h2>
+                            <a href="pipeline.html" class="dash-card-link">Ver todos →</a>
+                        </div>
+                        <div class="hot-leads-list" id="hot-leads-list"></div>
+                    </section>
+
+                </div>
+
+                <!-- COLUMNA DERECHA (1/3) -->
+                <div class="dashboard-col-right">
+
+                    <section class="dash-card dash-card-handoffs">
+                        <div class="dash-card-header">
+                            <h2>🤝 Atención Humana Urgente (Esperando asesor)</h2>
+                            <span class="handoff-count-badge" id="handoff-count-badge" style="display:none">0</span>
+                        </div>
+                        <div class="handoffs-list" id="handoffs-list"></div>
+                    </section>
+
+                    <section class="dash-card">
+                        <div class="dash-card-header">
+                            <h2>✅ Tareas Pendientes</h2>
+                        </div>
+                        <div class="tasks-list" id="tasks-list"></div>
+                    </section>
+
+                    <section class="dash-card">
+                        <div class="dash-card-header">
+                            <h2>💬 Últimos Chats</h2>
+                            <a href="chats.html" class="dash-card-link">Abrir buzón →</a>
+                        </div>
+                        <div class="chats-mini-list" id="chats-mini-list"></div>
+                    </section>
+
+                </div>
+
+            </div>
+
+        </main>
+
+    </div>
+
+    <!-- SCRIPTS -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="crmUI.js"></script>
+    <script src="crmStore.js"></script>
+    <script src="nav.js"></script>
+    <script src="auth-guard.js"></script>
+    <script src="aiService.js"></script>
+    <script src="dashboard.js"></script>
+    <script src="copilot-widget.js"></script>
+</body>
+</html>
