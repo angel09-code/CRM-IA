@@ -98,6 +98,7 @@ function safeParseJson(text) {
 }
 
 async function callAI({
+    primaryProvider = 'groq',
     tier = 'fast',
     systemInstruction,
     contents,
@@ -109,7 +110,7 @@ async function callAI({
 }) {
     const groqModel = tier === 'smart' ? GROQ_MODEL_SMART : GROQ_MODEL_FAST;
     const result = await aiClient.generate({
-        primaryProvider: 'groq',
+        primaryProvider,
         groqModel,
         systemInstruction,
         contents,
@@ -638,6 +639,7 @@ async function handleCopilotCommand(payload) {
     });
 
     const raw = await callAI({
+        primaryProvider: 'gemini',
         tier: 'fast',
         systemInstruction,
         contents,
