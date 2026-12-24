@@ -26,8 +26,16 @@ const firebaseAdmin = require('./_firebase-admin');
 const aiClient = require('./_ai-client');
 
 const TELEGRAM_FETCH_TIMEOUT_MS = 5000;
+const TELEGRAM_MEDIA_DOWNLOAD_TIMEOUT_MS = 2500;
+const TELEGRAM_MEDIA_GEMINI_TIMEOUT_MS = 5000;
+const MAX_TELEGRAM_MEDIA_BYTES = 2 * 1024 * 1024;
+const MAX_TELEGRAM_AUDIO_SECONDS = 60;
 const MAX_KNOWLEDGE_BASE_CHARS = 3000;
 const QUICK_REPLY_MAX_CHARS = 60;
+
+const UNSUPPORTED_MEDIA_REPLY = 'Por ahora solo puedo leer mensajes de texto, notas de voz e imágenes. ¿Me podrías escribir tu consulta o enviarme una foto o nota de voz breve para ayudarte?';
+const MEDIA_TOO_LARGE_REPLY = 'El archivo que enviaste supera el límite permitido (máximo 2 MB y 60 segundos para audio). ¿Me podrías resumir por texto lo que necesitas o enviar uno más breve?';
+const MEDIA_PROCESSING_ERROR_REPLY = 'No pude procesar tu imagen o audio en este momento. ¿Me podrías escribir brevemente tu consulta para ayudarte enseguida?';
 
 const GENERIC_GREETING_KEYWORDS = new Set([
     'hola',
@@ -269,14 +277,238 @@ async function sendTelegramMessage(chatId, text) {
     }
 }
 
-async function callAI({ systemInstruction, contents, temperature = 0.4, maxOutputTokens = 700, expectJson = true }) {
-    const result = await aiClient.generate({
+function extractIncomingTelegramContent(message) {
+    if (!message || typeof message !== 'object') {
+        return { ignored: true };
+    }
+
+    // Stickers: ignorar silenciosamente
+    if (message.sticker) {
+        return { ignored: true };
+    }
+
+    if (typeof message.text === 'string' && message.text.trim()) {
+        return {
+            ignored: false,
+            kind: 'text',
+            text: message.text.trim(),
+            mediaMeta: null
+        };
+    }
+
+    const caption = typeof message.caption === 'string' ? message.caption.trim() : '';
+
+    if (Array.isArray(message.photo) && message.photo.length > 0) {
+        const validPhotos = message.photo.filter((p) => p && typeof p.file_id === 'string' && p.file_id.trim());
+        if (validPhotos.length === 0) {
+            return { ignored: true };
+        }
+        const underLimit = validPhotos.filter((p) => {
+            const size = Number(p.file_size) || 0;
+            return size === 0 || size <= MAX_TELEGRAM_MEDIA_BYTES;
+        });
+        let chosen = null;
+        let tooLarge = false;
+        if (underLimit.length > 0) {
+            // Elegir la resolución más grande <= 2 MB (evitando el tamaño máximo si supera límite)
+            underLimit.sort((a, b) => {
+                const sizeDiff = (Number(b.file_size) || 0) - (Number(a.file_size) || 0);
+                if (sizeDiff !== 0) return sizeDiff;
+                return ((Number(b.width) || 0) * (Number(b.height) || 0)) - ((Number(a.width) || 0) * (Number(a.height) || 0));
+            });
+            chosen = underLimit[0];
+        } else {
+            chosen = validPhotos[0];
+            tooLarge = true;
+        }
+        return {
+            ignored: false,
+            kind: 'photo',
+            text: caption ? `[📷 Foto] ${caption}` : '[📷 Foto]',
+            mediaMeta: {
+                kind: 'photo',
+                fileId: chosen.file_id.trim(),
+                mimeType: 'image/jpeg',
+                fileSize: Number(chosen.file_size) || 0,
+                duration: 0,
+                caption,
+                tooLarge
+            }
+        };
+    }
+
+    if (message.voice && typeof message.voice === 'object' && typeof message.voice.file_id === 'string' && message.voice.file_id.trim()) {
+        const fileSize = Number(message.voice.file_size) || 0;
+        const duration = Number(message.voice.duration) || 0;
+        const mimeType = typeof message.voice.mime_type === 'string' && message.voice.mime_type.trim()
+            ? message.voice.mime_type.trim()
+            : 'audio/ogg';
+        return {
+            ignored: false,
+            kind: 'voice',
+            text: caption ? `[🎤 Nota de voz] ${caption}` : '[🎤 Nota de voz]',
+            mediaMeta: {
+                kind: 'voice',
+                fileId: message.voice.file_id.trim(),
+                mimeType,
+                fileSize,
+                duration,
+                caption,
+                tooLarge: fileSize > MAX_TELEGRAM_MEDIA_BYTES || duration > MAX_TELEGRAM_AUDIO_SECONDS
+            }
+        };
+    }
+
+    if (message.audio && typeof message.audio === 'object' && typeof message.audio.file_id === 'string' && message.audio.file_id.trim()) {
+        const fileSize = Number(message.audio.file_size) || 0;
+        const duration = Number(message.audio.duration) || 0;
+        const mimeType = typeof message.audio.mime_type === 'string' && message.audio.mime_type.trim()
+            ? message.audio.mime_type.trim()
+            : 'audio/mpeg';
+        return {
+            ignored: false,
+            kind: 'audio',
+            text: caption ? `[🎵 Audio] ${caption}` : '[🎵 Audio]',
+            mediaMeta: {
+                kind: 'audio',
+                fileId: message.audio.file_id.trim(),
+                mimeType,
+                fileSize,
+                duration,
+                caption,
+                tooLarge: fileSize > MAX_TELEGRAM_MEDIA_BYTES || duration > MAX_TELEGRAM_AUDIO_SECONDS
+            }
+        };
+    }
+
+    if (message.video || message.video_note || message.document) {
+        const label = message.video
+            ? '[🎥 Video]'
+            : (message.video_note ? '[🎥 Videomensaje]' : '[📄 Documento]');
+        return {
+            ignored: false,
+            kind: 'unsupported_media',
+            text: caption ? `${label} ${caption}` : label,
+            mediaMeta: {
+                kind: 'unsupported',
+                unsupported: true
+            }
+        };
+    }
+
+    return { ignored: true };
+}
+
+async function downloadTelegramMedia(fileId, timeoutMs = TELEGRAM_MEDIA_DOWNLOAD_TIMEOUT_MS) {
+    const botToken = typeof process.env.TELEGRAM_BOT_TOKEN === 'string'
+        ? process.env.TELEGRAM_BOT_TOKEN.trim()
+        : '';
+
+    if (!botToken) {
+        return { ok: false, reason: 'missing_token', error: 'TELEGRAM_BOT_TOKEN no configurado.' };
+    }
+
+    const startedAt = Date.now();
+    const getRemainingMs = () => Math.max(200, timeoutMs - (Date.now() - startedAt));
+
+    try {
+        const metaUrl = `https://api.telegram.org/bot${botToken}/getFile?file_id=${encodeURIComponent(fileId)}`;
+        const metaRes = await fetchWithTimeout(metaUrl, { method: 'GET' }, getRemainingMs());
+        const metaData = await metaRes.json().catch(() => null);
+
+        if (!metaRes.ok || !metaData || metaData.ok !== true || !metaData.result || !metaData.result.file_path) {
+            return {
+                ok: false,
+                reason: 'get_file_failed',
+                error: (metaData && metaData.description) || `Error en getFile (HTTP ${metaRes.status})`
+            };
+        }
+
+        const reportedSize = Number(metaData.result.file_size) || 0;
+        if (reportedSize > MAX_TELEGRAM_MEDIA_BYTES) {
+            return { ok: false, reason: 'too_large', error: `Archivo supera ${MAX_TELEGRAM_MEDIA_BYTES} bytes.` };
+        }
+
+        const remainingForFile = timeoutMs - (Date.now() - startedAt);
+        if (remainingForFile <= 100) {
+            return { ok: false, reason: 'timeout', error: 'Timeout antes de descargar archivo de Telegram.' };
+        }
+
+        const fileUrl = `https://api.telegram.org/file/bot${botToken}/${metaData.result.file_path}`;
+        const fileRes = await fetchWithTimeout(fileUrl, { method: 'GET' }, remainingForFile);
+        if (!fileRes.ok) {
+            return { ok: false, reason: 'download_failed', error: `Error descargando archivo (HTTP ${fileRes.status})` };
+        }
+
+        const headerLen = Number(fileRes.headers.get('content-length')) || 0;
+        if (headerLen > MAX_TELEGRAM_MEDIA_BYTES) {
+            return { ok: false, reason: 'too_large', error: `Content-Length supera ${MAX_TELEGRAM_MEDIA_BYTES} bytes.` };
+        }
+
+        const arrayBuf = await fileRes.arrayBuffer();
+        const buffer = Buffer.from(arrayBuf);
+        if (buffer.length === 0) {
+            return { ok: false, reason: 'empty_file', error: 'El archivo descargado está vacío.' };
+        }
+        if (buffer.length > MAX_TELEGRAM_MEDIA_BYTES) {
+            return { ok: false, reason: 'too_large', error: `Buffer descargado (${buffer.length} bytes) supera 2 MB.` };
+        }
+
+        return {
+            ok: true,
+            base64Data: buffer.toString('base64'),
+            byteLength: buffer.length
+        };
+    } catch (err) {
+        const isTimeout = Boolean(err && (err.name === 'AbortError' || err.code === 'ABORT_ERR'));
+        console.warn('[telegram-webhook] Error descargando media de Telegram:', err && err.message ? err.message : err);
+        return {
+            ok: false,
+            reason: isTimeout ? 'timeout' : 'network_error',
+            error: (err && err.message) || 'Error descargando archivo de Telegram.'
+        };
+    }
+}
+
+async function sendAndSaveBotReply(chatId, leadRef, replyText, idPrefix = 'bot-sys') {
+    const sent = await sendTelegramMessage(chatId, replyText);
+    if (sent.ok) {
+        const botNow = Date.now();
+        const botMsg = {
+            id: `${idPrefix}-${botNow}-${Math.random().toString(36).slice(2, 6)}`,
+            sender: 'bot',
+            text: sanitizeTelegramText(replyText),
+            time: nowHHMM(),
+            createdAt: botNow,
+            authorName: 'Asistente IA',
+            senderName: 'Asistente IA',
+            authorUid: null,
+            senderRole: 'bot'
+        };
+        await leadRef.update({
+            messages: FieldValue.arrayUnion(botMsg),
+            lastMessage: botMsg.text,
+            lastBotMessageAt: botNow,
+            updatedAt: botNow
+        });
+    }
+    return sent;
+}
+
+async function callAI({ systemInstruction, contents, media = null, temperature = 0.4, maxOutputTokens = 700, expectJson = true, geminiTimeoutMs }) {
+    const options = {
         systemInstruction,
         contents,
+        media,
         temperature,
         maxOutputTokens,
         expectJson
-    });
+    };
+    if (typeof geminiTimeoutMs === 'number' && geminiTimeoutMs > 0) {
+        options.geminiTimeoutMs = geminiTimeoutMs;
+    }
+
+    const result = await aiClient.generate(options);
 
     if (!result.ok || !result.text) {
         const error = new Error(result.error || 'Error generando respuesta de IA.');
@@ -617,7 +849,7 @@ function buildHandoffRequirementsPromptLines(handoffRequirements) {
     ];
 }
 
-async function generatePresaleReply({ leadData, recentMessages, knowledgeBase, personality, handoffRequirements }) {
+async function generatePresaleReply({ leadData, recentMessages, knowledgeBase, personality, handoffRequirements, media = null }) {
     const contactName = (leadData && leadData.contact) ? String(leadData.contact).trim() : 'Cliente';
     const company = (leadData && leadData.company && leadData.company !== 'Telegram')
         ? String(leadData.company).trim()
@@ -701,7 +933,8 @@ async function generatePresaleReply({ leadData, recentMessages, knowledgeBase, p
         '',
         'FORMATO DE RESPUESTA OBLIGATORIO:',
         'Devuelve SIEMPRE y ÚNICAMENTE un objeto JSON válido (sin texto adicional ni bloques markdown) con esta estructura exacta:',
-        '{"reply": "respuesta breve para el cliente", "handoffRequired": false, "handoffReason": "", "handoffSummary": "", "extracted": {"email": null, "phone": null, "value": null, "city": null, "productInterest": null}}'
+        '{"reply": "respuesta breve para el cliente", "handoffRequired": false, "handoffReason": "", "handoffSummary": "", "mediaSummary": null, "extracted": {"email": null, "phone": null, "value": null, "city": null, "productInterest": null}}',
+        '- Campo opcional "mediaSummary": ÚNICAMENTE si el último mensaje del cliente incluye una imagen o audio adjunto, escribe una transcripción o descripción breve y concreta de su contenido (máximo 1 a 2 frases); si el mensaje es solo texto, déjalo en null.'
     );
 
     const systemInstruction = systemLines.join('\n');
@@ -721,9 +954,11 @@ async function generatePresaleReply({ leadData, recentMessages, knowledgeBase, p
     const raw = await callAI({
         systemInstruction,
         contents,
+        media,
         temperature: 0.4,
         maxOutputTokens: 700,
-        expectJson: true
+        expectJson: true,
+        geminiTimeoutMs: media ? TELEGRAM_MEDIA_GEMINI_TIMEOUT_MS : undefined
     });
 
     const cleanedRaw = stripMarkdownCodeFences(raw);
@@ -772,6 +1007,7 @@ async function generatePresaleReply({ leadData, recentMessages, knowledgeBase, p
         ? (rawReason.slice(0, 160) || 'Cliente solicita atención con asesor humano')
         : '';
     const handoffSummary = handoffRequired ? sanitizeHandoffSummary(parsed.handoffSummary) : '';
+    const mediaSummary = media ? cleanExtractedText(parsed.mediaSummary, 300) : null;
     const extracted = sanitizeExtractedData(parsed.extracted);
 
     return {
@@ -779,6 +1015,7 @@ async function generatePresaleReply({ leadData, recentMessages, knowledgeBase, p
         handoffRequired,
         handoffReason,
         handoffSummary,
+        mediaSummary,
         extracted
     };
 }
@@ -876,6 +1113,7 @@ async function saveIncomingTelegramMessage(db, workspaceId, { chatId, contactNam
             created: false,
             duplicate: false,
             aiPaused: Boolean(data.aiPaused),
+            incomingMsgCreatedAt: now,
             leadData: updatedLeadData
         };
     }
@@ -932,11 +1170,52 @@ async function saveIncomingTelegramMessage(db, workspaceId, { chatId, contactNam
         created: true,
         duplicate: false,
         aiPaused: false,
+        incomingMsgCreatedAt: now,
         leadData: newLead
     };
 }
 
-async function runPresaleEngine(db, workspaceId, { chatId, text, leadId, leadRef, leadData }) {
+function buildEnrichedRecentMessages(leadData) {
+    const mediaNotesByMsgId = new Map();
+    if (Array.isArray(leadData && leadData.history)) {
+        for (const h of leadData.history) {
+            if (
+                h
+                && h.type === 'note'
+                && typeof h.id === 'string'
+                && h.id.startsWith('note-media-')
+                && typeof h.text === 'string'
+                && h.text.trim()
+            ) {
+                const msgId = h.id.slice('note-media-'.length);
+                if (msgId) {
+                    mediaNotesByMsgId.set(msgId, h.text.trim());
+                }
+            }
+        }
+    }
+
+    const baseMessages = Array.isArray(leadData && leadData.messages)
+        ? leadData.messages.slice(-8)
+        : [];
+
+    return baseMessages.map((m) => {
+        if (!m || !m.telegramMessageId) return m;
+        const noteText = mediaNotesByMsgId.get(String(m.telegramMessageId));
+        if (!noteText) return m;
+        return Object.assign({}, m, {
+            text: `${String(m.text || '').trim()}\n(${noteText})`
+        });
+    });
+}
+
+async function runPresaleEngine(db, workspaceId, { chatId, text, telegramMessageId, incomingMsgCreatedAt, mediaMeta, leadId, leadRef, leadData }) {
+    // Multimedia no soportada (video, video_note, document): respuesta amable fija sin gastar IA
+    if (mediaMeta && mediaMeta.unsupported) {
+        const sent = await sendAndSaveBotReply(chatId, leadRef, UNSUPPORTED_MEDIA_REPLY, 'bot-media');
+        return { autoReply: sent.ok ? 'unsupported_media' : 'unsupported_media_send_failed' };
+    }
+
     const agentsSnap = await db
         .collection('workspaces')
         .doc(workspaceId)
@@ -951,32 +1230,34 @@ async function runPresaleEngine(db, workspaceId, { chatId, text, leadId, leadRef
     const personality = sanitizeAgentPersonality(agentsData.personality);
     const handoffRequirements = sanitizeHandoffRequirements(agentsData.handoffRequirements);
 
-    // PASO 1: Fase 0 — Respuestas rápidas por palabra clave (0 tokens)
-    const quickMatch = matchQuickReply(text, quickReplies);
-    if (quickMatch && quickMatch.reply) {
-        const sent = await sendTelegramMessage(chatId, quickMatch.reply);
-        if (sent.ok) {
-            const botNow = Date.now();
-            const botMsg = {
-                id: `bot-f0-${botNow}-${Math.random().toString(36).slice(2, 6)}`,
-                sender: 'bot',
-                text: quickMatch.reply,
-                time: nowHHMM(),
-                createdAt: botNow,
-                authorName: 'Bot (Fase 0)',
-                senderName: 'Bot (Fase 0)',
-                authorUid: null,
-                senderRole: 'bot'
-            };
-            await leadRef.update({
-                messages: FieldValue.arrayUnion(botMsg),
-                lastMessage: quickMatch.reply,
-                lastBotMessageAt: botNow,
-                updatedAt: botNow
-            });
-            return { autoReply: 'phase0', matchedKeyword: quickMatch.matchedKeyword };
+    // PASO 1: Fase 0 — Respuestas rápidas por palabra clave (0 tokens; se omite si hay multimedia)
+    if (!mediaMeta) {
+        const quickMatch = matchQuickReply(text, quickReplies);
+        if (quickMatch && quickMatch.reply) {
+            const sent = await sendTelegramMessage(chatId, quickMatch.reply);
+            if (sent.ok) {
+                const botNow = Date.now();
+                const botMsg = {
+                    id: `bot-f0-${botNow}-${Math.random().toString(36).slice(2, 6)}`,
+                    sender: 'bot',
+                    text: quickMatch.reply,
+                    time: nowHHMM(),
+                    createdAt: botNow,
+                    authorName: 'Bot (Fase 0)',
+                    senderName: 'Bot (Fase 0)',
+                    authorUid: null,
+                    senderRole: 'bot'
+                };
+                await leadRef.update({
+                    messages: FieldValue.arrayUnion(botMsg),
+                    lastMessage: quickMatch.reply,
+                    lastBotMessageAt: botNow,
+                    updatedAt: botNow
+                });
+                return { autoReply: 'phase0', matchedKeyword: quickMatch.matchedKeyword };
+            }
+            return { autoReply: 'phase0_send_failed', error: sent.error };
         }
-        return { autoReply: 'phase0_send_failed', error: sent.error };
     }
 
     // PASO 2: IA Pre-venta (solo si el agente de ventas está activo)
@@ -989,19 +1270,61 @@ async function runPresaleEngine(db, workspaceId, { chatId, text, leadId, leadRef
         return { autoReply: 'skipped_no_ai_key' };
     }
 
-    const recentMessages = Array.isArray(leadData && leadData.messages)
-        ? leadData.messages.slice(-8)
-        : [];
+    let mediaPayload = null;
+    if (mediaMeta) {
+        if (mediaMeta.tooLarge) {
+            const sent = await sendAndSaveBotReply(chatId, leadRef, MEDIA_TOO_LARGE_REPLY, 'bot-media');
+            return { autoReply: sent.ok ? 'media_too_large' : 'media_too_large_send_failed' };
+        }
 
-    const aiResult = await generatePresaleReply({
-        leadData,
-        recentMessages,
-        knowledgeBase,
-        personality,
-        handoffRequirements
-    });
+        const dl = await downloadTelegramMedia(mediaMeta.fileId, TELEGRAM_MEDIA_DOWNLOAD_TIMEOUT_MS);
+        if (!dl.ok) {
+            const fallbackMsg = dl.reason === 'too_large' ? MEDIA_TOO_LARGE_REPLY : MEDIA_PROCESSING_ERROR_REPLY;
+            const sent = await sendAndSaveBotReply(chatId, leadRef, fallbackMsg, 'bot-media');
+            return {
+                autoReply: dl.reason === 'too_large' ? 'media_too_large' : 'media_download_failed',
+                sentFallback: sent.ok,
+                error: dl.error
+            };
+        }
+
+        mediaPayload = {
+            kind: mediaMeta.kind,
+            mimeType: mediaMeta.mimeType,
+            base64Data: dl.base64Data
+        };
+    }
+
+    const recentMessages = buildEnrichedRecentMessages(leadData);
+
+    let aiResult;
+    try {
+        aiResult = await generatePresaleReply({
+            leadData,
+            recentMessages,
+            knowledgeBase,
+            personality,
+            handoffRequirements,
+            media: mediaPayload
+        });
+    } catch (aiErr) {
+        if (mediaPayload) {
+            console.error('[telegram-webhook] Error de IA procesando multimedia:', aiErr && aiErr.message ? aiErr.message : aiErr);
+            const sent = await sendAndSaveBotReply(chatId, leadRef, MEDIA_PROCESSING_ERROR_REPLY, 'bot-media');
+            return {
+                autoReply: 'media_ai_error',
+                sentFallback: sent.ok,
+                error: (aiErr && aiErr.message) || 'Error procesando multimedia con IA'
+            };
+        }
+        throw aiErr;
+    }
 
     if (!aiResult || !aiResult.reply) {
+        if (mediaPayload) {
+            const sent = await sendAndSaveBotReply(chatId, leadRef, MEDIA_PROCESSING_ERROR_REPLY, 'bot-media');
+            return { autoReply: 'media_invalid_ai_output', sentFallback: sent.ok };
+        }
         return { autoReply: 'skipped_invalid_ai_output' };
     }
 
@@ -1034,6 +1357,27 @@ async function runPresaleEngine(db, workspaceId, { chatId, text, leadId, leadRef
         botUpdate.messages = FieldValue.arrayUnion(botMsg);
         botUpdate.lastMessage = aiResult.reply;
         botUpdate.lastBotMessageAt = botNow;
+    }
+
+    const historyEntries = [];
+
+    if (mediaPayload && aiResult.mediaSummary) {
+        const mediaPrefix = mediaPayload.kind === 'photo'
+            ? '📷 Foto del cliente:'
+            : (mediaPayload.kind === 'voice' ? '🎤 Nota de voz del cliente:' : '🎵 Audio del cliente:');
+        const rawSummary = aiResult.mediaSummary.trim();
+        const mediaNoteText = /^(?:📷|🎤|🎵)/.test(rawSummary)
+            ? rawSummary
+            : `${mediaPrefix} ${rawSummary}`;
+        historyEntries.push({
+            id: telegramMessageId ? `note-media-${telegramMessageId}` : `note-media-${botNow}`,
+            type: 'note',
+            text: mediaNoteText,
+            time: botTime,
+            createdAt: Number(incomingMsgCreatedAt) || botNow,
+            authorUid: null,
+            authorName: 'Asistente IA'
+        });
     }
 
     // PASO 3: Protocolo de Handoff a Humano
@@ -1075,7 +1419,7 @@ async function runPresaleEngine(db, workspaceId, { chatId, text, leadId, leadRef
             authorName: 'Asistente IA'
         };
 
-        const historyEntries = [handoffHistory, handoffNote];
+        historyEntries.push(handoffHistory, handoffNote);
 
         const stageTransition = await resolveHandoffStageTransition(
             db,
@@ -1102,10 +1446,13 @@ async function runPresaleEngine(db, workspaceId, { chatId, text, leadId, leadRef
         botUpdate.handoffReason = aiResult.handoffReason;
         botUpdate.tags = FieldValue.arrayUnion('#ListoParaVendedor');
         botUpdate.tasks = FieldValue.arrayUnion(handoffTask);
+    }
+
+    if (historyEntries.length > 0) {
         botUpdate.history = FieldValue.arrayUnion(...historyEntries);
     }
 
-    if (sent.ok || aiResult.handoffRequired || hasExtractedUpdates) {
+    if (sent.ok || aiResult.handoffRequired || hasExtractedUpdates || historyEntries.length > 0) {
         await leadRef.update(botUpdate);
     }
 
@@ -1138,11 +1485,13 @@ exports.handler = async (event) => {
     }
 
     const message = payload && typeof payload === 'object' ? payload.message : null;
-    if (!message || typeof message !== 'object' || typeof message.text !== 'string') {
+    const incoming = extractIncomingTelegramContent(message);
+    if (!incoming || incoming.ignored) {
         return jsonResponse(200, { ok: true, ignored: true });
     }
 
-    const text = message.text.trim();
+    const text = incoming.text;
+    const mediaMeta = incoming.mediaMeta;
     const rawChatId = message.chat && message.chat.id;
     if (!text || rawChatId === undefined || rawChatId === null || String(rawChatId).trim() === '') {
         return jsonResponse(200, { ok: true, ignored: true });
@@ -1201,6 +1550,9 @@ exports.handler = async (event) => {
             engineOutcome = await runPresaleEngine(db, workspaceId, {
                 chatId,
                 text,
+                telegramMessageId,
+                incomingMsgCreatedAt: result.incomingMsgCreatedAt,
+                mediaMeta,
                 leadId: result.leadId,
                 leadRef: result.leadRef,
                 leadData: result.leadData

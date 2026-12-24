@@ -121,6 +121,14 @@ function buildOpenAIMessages(systemInstruction, contents, expectJson) {
     return messages;
 }
 
+function sanitizeMediaInput(media) {
+    if (!media || typeof media !== 'object') return null;
+    const mimeType = typeof media.mimeType === 'string' ? media.mimeType.trim() : '';
+    const base64Data = typeof media.base64Data === 'string' ? media.base64Data.trim() : '';
+    if (!mimeType || !base64Data) return null;
+    return { mimeType, base64Data };
+}
+
 function normalizeGeminiContents(contents) {
     if (!Array.isArray(contents)) return [];
     return contents
@@ -139,6 +147,7 @@ function normalizeGeminiContents(contents) {
 async function callGemini({
     systemInstruction,
     contents,
+    media = null,
     temperature = 0.4,
     maxOutputTokens = 700,
     expectJson = false,
@@ -180,8 +189,37 @@ async function callGemini({
         generationConfig.responseMimeType = 'application/json';
     }
 
+    const normalizedContents = normalizeGeminiContents(contents);
+    const validMedia = sanitizeMediaInput(media);
+    if (validMedia) {
+        const inlinePart = {
+            inlineData: {
+                mimeType: validMedia.mimeType,
+                data: validMedia.base64Data
+            }
+        };
+        let lastUserIdx = -1;
+        for (let i = normalizedContents.length - 1; i >= 0; i -= 1) {
+            if (normalizedContents[i] && normalizedContents[i].role === 'user') {
+                lastUserIdx = i;
+                break;
+            }
+        }
+        if (lastUserIdx !== -1) {
+            normalizedContents[lastUserIdx] = {
+                role: 'user',
+                parts: normalizedContents[lastUserIdx].parts.concat([inlinePart])
+            };
+        } else {
+            normalizedContents.push({
+                role: 'user',
+                parts: [inlinePart]
+            });
+        }
+    }
+
     const requestBody = {
-        contents: normalizeGeminiContents(contents),
+        contents: normalizedContents,
         generationConfig
     };
 
@@ -456,6 +494,7 @@ async function generate({
     groqModel = '',
     systemInstruction = '',
     contents = [],
+    media = null,
     temperature = 0.4,
     maxOutputTokens = 700,
     expectJson = false,
@@ -463,8 +502,10 @@ async function generate({
     geminiTimeoutMs = GEMINI_TIMEOUT_MS,
     groqTimeoutMs = GROQ_TIMEOUT_MS
 } = {}) {
-    // Prioridad absoluta: geminiOnly siempre fuerza Gemini sin respaldo
-    const effectivePrimary = geminiOnly
+    const validMedia = sanitizeMediaInput(media);
+    // Prioridad absoluta: geminiOnly o contenido multimedia siempre fuerzan Gemini sin respaldo
+    const effectiveGeminiOnly = Boolean(geminiOnly || validMedia);
+    const effectivePrimary = effectiveGeminiOnly
         ? 'gemini'
         : (primaryProvider === 'groq' ? 'groq' : 'gemini');
 
@@ -553,10 +594,11 @@ async function generate({
         };
     }
 
-    // Flujo por defecto (o geminiOnly): Gemini principal -> Groq respaldo
+    // Flujo por defecto (o geminiOnly / multimodal): Gemini principal -> Groq respaldo
     const geminiResult = await callGemini({
         systemInstruction,
         contents,
+        media: validMedia,
         temperature,
         maxOutputTokens,
         expectJson,
@@ -574,7 +616,7 @@ async function generate({
         };
     }
 
-    if (geminiOnly || !geminiResult.fallbackEligible) {
+    if (effectiveGeminiOnly || !geminiResult.fallbackEligible) {
         console.error(
             `[_ai-client] Gemini falló sin respaldo (${geminiResult.fallbackReason || 'blocked'}, HTTP ${geminiResult.statusCode}): ${geminiResult.error}`
         );
