@@ -203,6 +203,22 @@ function matchQuickReply(messageText, quickReplies) {
     return null;
 }
 
+function sanitizeTelegramText(text) {
+    if (!text) return '';
+    return String(text)
+        .replace(/\r\n?/g, '\n')
+        .replace(/\\n/g, '\n')
+        .replace(/^#{1,6}\s+/gm, '')
+        .replace(/^\s*\*\s+/gm, '- ')
+        .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+        .replace(/__([^_\n]+)__/g, '$1')
+        .replace(/\*([^*\n]+)\*/g, '$1')
+        .replace(/`([^`\n]+)`/g, '$1')
+        .replace(/\*\*/g, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+}
+
 async function sendTelegramMessage(chatId, text) {
     const botToken = typeof process.env.TELEGRAM_BOT_TOKEN === 'string'
         ? process.env.TELEGRAM_BOT_TOKEN.trim()
@@ -213,7 +229,7 @@ async function sendTelegramMessage(chatId, text) {
         return { ok: false, error: 'TELEGRAM_BOT_TOKEN no configurado.' };
     }
 
-    const cleanText = String(text || '').trim();
+    const cleanText = sanitizeTelegramText(text);
     if (!cleanText) {
         return { ok: false, error: 'Texto vacío.' };
     }
@@ -627,7 +643,8 @@ async function generatePresaleReply({ leadData, recentMessages, knowledgeBase, p
         'Tu función es ESTRICTAMENTE pre-venta, conversando como una persona real: amable, directa y natural en español.',
         '',
         'REGLAS DE CONVERSACIÓN (OBLIGATORIAS):',
-        '- MENSAJES CORTOS Y NATURALES: Conversa como un asesor real, amable y directo (sin rodeos ni interrogatorios).',
+        '- MENSAJES CORTOS Y NATURALES: Conversa como un asesor real, amable y directo (sin rodeos ni interrogatorios), manteniendo las respuestas breves y fáciles de leer en celular.',
+        '- FORMATO DE TEXTO PLANO PARA TELEGRAM: En "reply" usa ÚNICAMENTE texto plano limpio. PROHIBIDO usar formato Markdown como **negritas**, *cursivas*, `código` o # encabezados. Cuando enumeres productos, opciones o pasos, usa saltos de línea reales (\\n) y viñetas simples ("- ") para evitar bloques de texto pegados.',
         '- PRIMERO RESPONDE, LUEGO PREGUNTA: Si el cliente pregunta un precio o dato que SÍ está en la Base de Conocimiento, dáselo de inmediato en esa misma respuesta. NUNCA retengas el precio ni la información para exigirle primero su teléfono, correo o ciudad.',
         '- CERO BUCLES AL IDENTIFICAR PRODUCTOS: Si el cliente no sabe el nombre exacto del producto (ej. dice "una bolsa bandolera" o "no sé el nombre"), NO le vuelvas a pedir el nombre exacto; muéstrale de inmediato las opciones reales de tu Base de Conocimiento que coincidan estrictamente con esa categoría (nunca mezcles productos de otra categoría, como mochilas si pidió bandolera) con su precio, y pregúntale cuál le interesa.',
         '- AGRUPA PREGUNTAS: Cuando falten datos configurados antes del traspaso (ej. cantidad, ciudad, teléfono o correo), pídelos juntos en máximo 1 mensaje amable y corto, no en 4 preguntas separadas una por una.',
@@ -719,7 +736,7 @@ async function generatePresaleReply({ leadData, recentMessages, knowledgeBase, p
         if (!looksLikeBrokenJson) {
             console.warn('[telegram-webhook] La IA devolvió texto plano; usando respuesta directa:', cleanedRaw.slice(0, 200));
             return {
-                reply: cleanedRaw,
+                reply: sanitizeTelegramText(cleanedRaw),
                 handoffRequired: false,
                 handoffReason: '',
                 handoffSummary: '',
@@ -737,7 +754,7 @@ async function generatePresaleReply({ leadData, recentMessages, knowledgeBase, p
         };
     }
 
-    const reply = typeof parsed.reply === 'string' ? parsed.reply.trim() : '';
+    const reply = typeof parsed.reply === 'string' ? sanitizeTelegramText(parsed.reply) : '';
     if (!reply) {
         console.error('[telegram-webhook] Error: JSON sin campo "reply" válido:', cleanedRaw.slice(0, 300));
         return {
