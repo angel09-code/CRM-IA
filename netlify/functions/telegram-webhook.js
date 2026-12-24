@@ -23,14 +23,8 @@
 
 const { FieldValue } = require('firebase-admin/firestore');
 const firebaseAdmin = require('./_firebase-admin');
+const aiClient = require('./_ai-client');
 
-const GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
-const GROQ_MODEL_SMART = 'openai/gpt-oss-120b';
-const GEMINI_ENDPOINT =
-    'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent';
-
-const GROQ_TIMEOUT_MS = 4500;
-const GEMINI_FALLBACK_TIMEOUT_MS = 3000;
 const TELEGRAM_FETCH_TIMEOUT_MS = 5000;
 const MAX_KNOWLEDGE_BASE_CHARS = 3000;
 const QUICK_REPLY_MAX_CHARS = 60;
@@ -259,168 +253,23 @@ async function sendTelegramMessage(chatId, text) {
     }
 }
 
-async function callGroq({ model, systemInstruction, contents, temperature, maxOutputTokens, expectJson, timeoutMs }) {
-    const apiKey = process.env.GROQ_API_KEY;
-    if (!apiKey) {
-        const err = new Error('Falta GROQ_API_KEY');
-        err.statusCode = 500;
-        err.retryable = true;
-        throw err;
-    }
-
-    const messages = [{ role: 'system', content: systemInstruction }];
-    if (Array.isArray(contents)) {
-        for (const item of contents) {
-            const role = item.role === 'model' ? 'assistant' : 'user';
-            const text = Array.isArray(item.parts)
-                ? item.parts.map((p) => (typeof p.text === 'string' ? p.text : '')).join('')
-                : '';
-            if (text.trim()) {
-                messages.push({ role, content: text.trim() });
-            }
-        }
-    }
-
-    const body = {
-        model,
-        messages,
-        temperature,
-        max_tokens: Math.max(Number(maxOutputTokens) || 0, 600)
-    };
-    if (expectJson) {
-        body.response_format = { type: 'json_object' };
-    }
-
-    let res;
-    try {
-        res = await fetchWithTimeout(
-            GROQ_ENDPOINT,
-            {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${apiKey}`
-                },
-                body: JSON.stringify(body)
-            },
-            timeoutMs
-        );
-    } catch (err) {
-        const error = new Error('Groq tardó demasiado o falló la conexión.');
-        error.statusCode = 504;
-        error.retryable = true;
-        throw error;
-    }
-
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-        const providerMsg = data && data.error && data.error.message ? String(data.error.message).trim() : '';
-        const error = new Error(providerMsg || `Error de Groq (HTTP ${res.status})`);
-        error.statusCode = res.status;
-        error.retryable = res.status === 429 || res.status >= 500;
-        throw error;
-    }
-
-    const choice = data && Array.isArray(data.choices) ? data.choices[0] : null;
-    const text = choice && choice.message && typeof choice.message.content === 'string'
-        ? choice.message.content.trim()
-        : '';
-
-    if (!text) {
-        const error = new Error('Groq devolvió una respuesta vacía.');
-        error.statusCode = 502;
-        error.retryable = true;
-        throw error;
-    }
-    return text;
-}
-
-async function callGeminiFallback({ systemInstruction, contents, temperature, maxOutputTokens, expectJson, timeoutMs }) {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-        const err = new Error('No hay clave de respaldo GEMINI_API_KEY.');
-        err.statusCode = 503;
-        throw err;
-    }
-
-    const resolvedMaxTokens = Math.max(Number(maxOutputTokens) || 0, 600);
-    const generationConfig = {
-        temperature,
-        maxOutputTokens: resolvedMaxTokens,
-        thinkingConfig: { thinkingBudget: 0 },
-        responseMimeType: expectJson === false ? 'text/plain' : 'application/json'
-    };
-
-    let res;
-    try {
-        res = await fetchWithTimeout(
-            GEMINI_ENDPOINT,
-            {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'x-goog-api-key': apiKey
-                },
-                body: JSON.stringify({
-                    systemInstruction: { parts: [{ text: systemInstruction }] },
-                    contents,
-                    generationConfig
-                })
-            },
-            timeoutMs
-        );
-    } catch (err) {
-        const error = new Error('El servicio de respaldo de IA tardó demasiado o falló la conexión.');
-        error.statusCode = 504;
-        throw error;
-    }
-
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-        const error = new Error(`Error de Gemini fallback (HTTP ${res.status})`);
-        error.statusCode = res.status === 429 ? 429 : 503;
-        throw error;
-    }
-
-    const candidate = data && Array.isArray(data.candidates) ? data.candidates[0] : null;
-    const parts = candidate && candidate.content && Array.isArray(candidate.content.parts)
-        ? candidate.content.parts
-        : [];
-    const text = parts.map((p) => (typeof p.text === 'string' ? p.text : '')).join('').trim();
-
-    if (!text) {
-        const error = new Error('La IA de respaldo devolvió una respuesta vacía.');
-        error.statusCode = 502;
-        throw error;
-    }
-    return text;
-}
-
 async function callAI({ systemInstruction, contents, temperature = 0.4, maxOutputTokens = 700, expectJson = true }) {
-    try {
-        return await callGroq({
-            model: GROQ_MODEL_SMART,
-            systemInstruction,
-            contents,
-            temperature,
-            maxOutputTokens,
-            expectJson,
-            timeoutMs: GROQ_TIMEOUT_MS
-        });
-    } catch (groqErr) {
-        if (groqErr && groqErr.retryable && process.env.GEMINI_API_KEY) {
-            console.warn(`[telegram-webhook] Groq falló (${groqErr.message}). Usando respaldo Gemini…`);
-            return await callGeminiFallback({
-                systemInstruction,
-                contents,
-                temperature,
-                maxOutputTokens,
-                expectJson,
-                timeoutMs: GEMINI_FALLBACK_TIMEOUT_MS
-            });
-        }
-        throw groqErr;
+    const result = await aiClient.generate({
+        systemInstruction,
+        contents,
+        temperature,
+        maxOutputTokens,
+        expectJson
+    });
+
+    if (!result.ok || !result.text) {
+        const error = new Error(result.error || 'Error generando respuesta de IA.');
+        error.statusCode = result.statusCode || 502;
+        error.provider = result.provider;
+        throw error;
     }
+
+    return result.text;
 }
 
 const PLACEHOLDER_EXTRACTED_VALUES = new Set([
