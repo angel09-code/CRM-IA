@@ -1,22 +1,23 @@
 /* =====================================================================
-   NETLIFY FUNCTIONS — CLIENTE IA CENTRALIZADO (GEMINI + RESPALDO GROQ)
+   NETLIFY FUNCTIONS — CLIENTE IA CENTRALIZADO (GEMINI <-> GROQ)
    (_ai-client.js)
    =====================================================================
-   - Proveedor principal: Google Gemini (process.env.GEMINI_API_KEY)
+   - Proveedor por defecto: Google Gemini (primaryProvider = 'gemini')
      · Modelo: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
-     · Optimización: thinkingConfig.thinkingBudget = 0 solo en gemini-2.5-flash (gemini-3.5-flash-lite usa minimal por defecto)
-     · Timeout estricto: 3500 ms (AbortController)
-   - Proveedor de respaldo: Groq OpenAI-compatible (process.env.GROQ_API_KEY)
-     · Modelo: process.env.GROQ_MODEL (sin nombre fijo en código)
-     · Timeout estricto: 3000 ms (AbortController)
+     · Optimización: thinkingConfig.thinkingBudget = 0 solo en gemini-2.5-flash
+       (gemini-3.5-flash-lite usa pensamiento minimal por defecto)
+     · Timeout por defecto: 3500 ms (AbortController)
+   - Proveedor secundario / configurable: Groq OpenAI-compatible (primaryProvider = 'groq')
+     · Modelo: groqModel (parámetro opcional) || process.env.GROQ_MODEL
+     · Timeout por defecto: 3000 ms (AbortController)
+   - Prioridad absoluta de geminiOnly:
+     · Si geminiOnly === true, fuerza primaryProvider = 'gemini' sin respaldo.
    - Condición de salto a respaldo:
-     · Solo cuando geminiOnly !== true y Gemini falla por:
-       - HTTP 429, 500, 502, 503, 504
-       - Timeout (AbortError)
-       - Error de red en fetch (TypeError)
-       - Texto vacío o JSON inválido cuando expectJson === true
-     · Nunca oculta errores 400, 401 o 403 de Gemini.
-     · Si falta GROQ_API_KEY o GROQ_MODEL, devuelve el error original de Gemini.
+     · HTTP 413, 429, 500, 502, 503, 504
+     · Timeout (AbortError) o error de red en fetch (TypeError)
+     · Texto vacío o JSON inválido cuando expectJson === true
+     · Nunca oculta errores 400, 401 o 403 del proveedor principal.
+     · Si falta la clave/modelo del respaldo, devuelve el error original del principal.
    ===================================================================== */
 
 'use strict';
@@ -28,7 +29,7 @@ const GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
 const GEMINI_TIMEOUT_MS = 3500;
 const GROQ_TIMEOUT_MS = 3000;
 
-const RETRYABLE_HTTP_STATUSES = new Set([429, 500, 502, 503, 504]);
+const RETRYABLE_HTTP_STATUSES = new Set([413, 429, 500, 502, 503, 504]);
 
 function stripMarkdownCodeFences(text) {
     if (!text) return '';
@@ -66,6 +67,16 @@ function isAbortError(err) {
 
 function isNetworkError(err) {
     return Boolean(err && (err instanceof TypeError || err.name === 'TypeError'));
+}
+
+function resolveGroqModel(groqModel) {
+    if (typeof groqModel === 'string' && groqModel.trim()) {
+        return groqModel.trim();
+    }
+    if (typeof process.env.GROQ_MODEL === 'string' && process.env.GROQ_MODEL.trim()) {
+        return process.env.GROQ_MODEL.trim();
+    }
+    return '';
 }
 
 function buildOpenAIMessages(systemInstruction, contents, expectJson) {
@@ -138,13 +149,15 @@ async function callGemini({
         : '';
 
     if (!apiKey) {
+        console.error('[_ai-client] Error en gemini (HTTP 500): Falta configurar GEMINI_API_KEY en el servidor.');
         return {
             ok: false,
             text: '',
             provider: 'gemini',
             statusCode: 500,
             error: 'Falta configurar GEMINI_API_KEY en el servidor.',
-            fallbackEligible: false
+            fallbackEligible: false,
+            fallbackReason: 'missing_api_key'
         };
     }
 
@@ -195,15 +208,19 @@ async function callGemini({
     } catch (err) {
         const abort = isAbortError(err);
         const network = isNetworkError(err);
+        const statusCode = abort ? 504 : 502;
         const message = abort
             ? `Timeout de Gemini (${timeoutMs} ms)`
             : (err && err.message ? `Error de red en Gemini: ${err.message}` : 'Error de conexión con Gemini');
+
+        console.error(`[_ai-client] Error en gemini (modelo: ${model}, HTTP ${statusCode}): ${message}`);
 
         return {
             ok: false,
             text: '',
             provider: 'gemini',
-            statusCode: abort ? 504 : 502,
+            model,
+            statusCode,
             error: message,
             fallbackEligible: abort || network,
             fallbackReason: abort ? 'timeout' : (network ? 'network_error' : 'unknown_error')
@@ -218,14 +235,13 @@ async function callGemini({
             : `Error de Gemini (HTTP ${res.status})`;
         const isRetryable = RETRYABLE_HTTP_STATUSES.has(res.status);
 
-        if (!isRetryable) {
-            console.error(`[_ai-client] Error no recuperable de Gemini (HTTP ${res.status}): ${providerMsg}`);
-        }
+        console.error(`[_ai-client] Error HTTP en gemini (modelo: ${model}, HTTP ${res.status}): ${providerMsg}`);
 
         return {
             ok: false,
             text: '',
             provider: 'gemini',
+            model,
             statusCode: res.status,
             error: providerMsg,
             fallbackEligible: isRetryable,
@@ -243,10 +259,12 @@ async function callGemini({
         .trim();
 
     if (!text) {
+        console.error(`[_ai-client] Respuesta vacía en gemini (modelo: ${model}, HTTP 502)`);
         return {
             ok: false,
             text: '',
             provider: 'gemini',
+            model,
             statusCode: 502,
             error: 'Gemini devolvió una respuesta vacía.',
             fallbackEligible: true,
@@ -255,10 +273,12 @@ async function callGemini({
     }
 
     if (expectJson && !isValidJsonPayload(text)) {
+        console.error(`[_ai-client] JSON inválido en gemini (modelo: ${model}, HTTP 502)`);
         return {
             ok: false,
             text: '',
             provider: 'gemini',
+            model,
             statusCode: 502,
             error: 'Gemini devolvió un JSON inválido.',
             fallbackEligible: true,
@@ -277,6 +297,7 @@ async function callGemini({
 }
 
 async function callGroq({
+    groqModel = '',
     systemInstruction,
     contents,
     temperature = 0.4,
@@ -287,18 +308,21 @@ async function callGroq({
     const apiKey = typeof process.env.GROQ_API_KEY === 'string'
         ? process.env.GROQ_API_KEY.trim()
         : '';
-    const model = typeof process.env.GROQ_MODEL === 'string'
-        ? process.env.GROQ_MODEL.trim()
-        : '';
+    const model = resolveGroqModel(groqModel);
 
     if (!apiKey || !model) {
+        const message = !apiKey ? 'Falta GROQ_API_KEY.' : 'Falta GROQ_MODEL.';
+        console.error(`[_ai-client] Error en groq (HTTP 500): ${message}`);
         return {
             ok: false,
             text: '',
             provider: 'groq',
+            model,
             statusCode: 500,
-            error: !apiKey ? 'Falta GROQ_API_KEY.' : 'Falta GROQ_MODEL.',
-            unconfigured: true
+            error: message,
+            unconfigured: true,
+            fallbackEligible: true,
+            fallbackReason: !apiKey ? 'missing_api_key' : 'missing_model'
         };
     }
 
@@ -330,29 +354,57 @@ async function callGroq({
         );
     } catch (err) {
         const abort = isAbortError(err);
+        const network = isNetworkError(err);
+        const statusCode = abort ? 504 : 502;
+        const message = abort
+            ? `Timeout de Groq (${timeoutMs} ms)`
+            : (err && err.message ? `Error de red en Groq: ${err.message}` : 'Error de conexión con Groq');
+
+        console.error(`[_ai-client] Error en groq (modelo: ${model}, HTTP ${statusCode}): ${message}`);
+
         return {
             ok: false,
             text: '',
             provider: 'groq',
-            statusCode: abort ? 504 : 502,
-            error: abort
-                ? `Timeout de Groq (${timeoutMs} ms)`
-                : (err && err.message ? `Error de red en Groq: ${err.message}` : 'Error de conexión con Groq')
+            model,
+            statusCode,
+            error: message,
+            fallbackEligible: abort || network,
+            fallbackReason: abort ? 'timeout' : (network ? 'network_error' : 'unknown_error')
         };
     }
 
     const data = await res.json().catch(() => null);
 
     if (!res.ok) {
-        const providerMsg = data && data.error && data.error.message
-            ? String(data.error.message).trim()
+        const errObj = data && data.error && typeof data.error === 'object' ? data.error : null;
+        const providerMsg = errObj && errObj.message
+            ? String(errObj.message).trim()
             : `Error de Groq (HTTP ${res.status})`;
+        const errorCode = errObj && typeof errObj.code === 'string' ? errObj.code.trim() : '';
+        const isJsonValidateFailed = res.status === 400
+            && (errorCode === 'json_validate_failed' || providerMsg.includes('Failed to validate JSON'));
+        const isRetryable = RETRYABLE_HTTP_STATUSES.has(res.status) || isJsonValidateFailed;
+
+        console.error(`[_ai-client] Error HTTP en groq (modelo: ${model}, HTTP ${res.status}): ${providerMsg}`);
+
+        if (isJsonValidateFailed && errObj && typeof errObj.failed_generation === 'string' && errObj.failed_generation.trim()) {
+            console.warn(
+                `[_ai-client] Groq failed_generation (modelo: ${model}): ${errObj.failed_generation.trim().slice(0, 300)}`
+            );
+        }
+
         return {
             ok: false,
             text: '',
             provider: 'groq',
+            model,
             statusCode: res.status,
-            error: providerMsg
+            error: providerMsg,
+            fallbackEligible: isRetryable,
+            fallbackReason: isJsonValidateFailed
+                ? 'json_validate_failed'
+                : (isRetryable ? `http_${res.status}` : `non_retryable_http_${res.status}`)
         };
     }
 
@@ -362,12 +414,30 @@ async function callGroq({
         : '';
 
     if (!text) {
+        console.error(`[_ai-client] Respuesta vacía en groq (modelo: ${model}, HTTP 502)`);
         return {
             ok: false,
             text: '',
             provider: 'groq',
+            model,
             statusCode: 502,
-            error: 'Groq devolvió una respuesta vacía.'
+            error: 'Groq devolvió una respuesta vacía.',
+            fallbackEligible: true,
+            fallbackReason: 'empty_response'
+        };
+    }
+
+    if (expectJson && !isValidJsonPayload(text)) {
+        console.error(`[_ai-client] JSON inválido en groq (modelo: ${model}, HTTP 502)`);
+        return {
+            ok: false,
+            text: '',
+            provider: 'groq',
+            model,
+            statusCode: 502,
+            error: 'Groq devolvió un JSON inválido.',
+            fallbackEligible: true,
+            fallbackReason: 'invalid_json'
         };
     }
 
@@ -382,6 +452,8 @@ async function callGroq({
 }
 
 async function generate({
+    primaryProvider = 'gemini',
+    groqModel = '',
     systemInstruction = '',
     contents = [],
     temperature = 0.4,
@@ -391,6 +463,97 @@ async function generate({
     geminiTimeoutMs = GEMINI_TIMEOUT_MS,
     groqTimeoutMs = GROQ_TIMEOUT_MS
 } = {}) {
+    // Prioridad absoluta: geminiOnly siempre fuerza Gemini sin respaldo
+    const effectivePrimary = geminiOnly
+        ? 'gemini'
+        : (primaryProvider === 'groq' ? 'groq' : 'gemini');
+
+    if (effectivePrimary === 'groq') {
+        const groqResult = await callGroq({
+            groqModel,
+            systemInstruction,
+            contents,
+            temperature,
+            maxOutputTokens,
+            expectJson,
+            timeoutMs: groqTimeoutMs
+        });
+
+        if (groqResult.ok) {
+            console.log(`[_ai-client] Proveedor respondió: groq (${groqResult.model})`);
+            return {
+                ok: true,
+                text: groqResult.text,
+                provider: 'groq',
+                statusCode: 200,
+                error: null
+            };
+        }
+
+        if (!groqResult.fallbackEligible) {
+            console.error(
+                `[_ai-client] Groq falló sin respaldo (${groqResult.fallbackReason || 'blocked'}, HTTP ${groqResult.statusCode}): ${groqResult.error}`
+            );
+            return {
+                ok: false,
+                text: '',
+                provider: 'groq',
+                statusCode: groqResult.statusCode || 500,
+                error: groqResult.error
+            };
+        }
+
+        const hasGeminiKey = typeof process.env.GEMINI_API_KEY === 'string' && Boolean(process.env.GEMINI_API_KEY.trim());
+        if (!hasGeminiKey) {
+            console.warn(
+                `[_ai-client] Groq falló (${groqResult.fallbackReason}, HTTP ${groqResult.statusCode}: ${groqResult.error}), pero falta GEMINI_API_KEY; devolviendo error original de Groq.`
+            );
+            return {
+                ok: false,
+                text: '',
+                provider: 'groq',
+                statusCode: groqResult.statusCode || 502,
+                error: groqResult.error
+            };
+        }
+
+        console.warn(
+            `[_ai-client] Groq falló (${groqResult.fallbackReason}, HTTP ${groqResult.statusCode}: ${groqResult.error}). Saltando a respaldo Gemini...`
+        );
+
+        const geminiResult = await callGemini({
+            systemInstruction,
+            contents,
+            temperature,
+            maxOutputTokens,
+            expectJson,
+            timeoutMs: geminiTimeoutMs
+        });
+
+        if (geminiResult.ok) {
+            console.log(`[_ai-client] Proveedor respondió: gemini (${geminiResult.model})`);
+            return {
+                ok: true,
+                text: geminiResult.text,
+                provider: 'gemini',
+                statusCode: 200,
+                error: null
+            };
+        }
+
+        console.error(
+            `[_ai-client] Respaldo Gemini también falló (HTTP ${geminiResult.statusCode}): ${geminiResult.error}`
+        );
+        return {
+            ok: false,
+            text: '',
+            provider: 'gemini',
+            statusCode: geminiResult.statusCode || 502,
+            error: geminiResult.error
+        };
+    }
+
+    // Flujo por defecto (o geminiOnly): Gemini principal -> Groq respaldo
     const geminiResult = await callGemini({
         systemInstruction,
         contents,
@@ -413,7 +576,7 @@ async function generate({
 
     if (geminiOnly || !geminiResult.fallbackEligible) {
         console.error(
-            `[_ai-client] Gemini falló sin respaldo (${geminiResult.fallbackReason || 'blocked'}): ${geminiResult.error}`
+            `[_ai-client] Gemini falló sin respaldo (${geminiResult.fallbackReason || 'blocked'}, HTTP ${geminiResult.statusCode}): ${geminiResult.error}`
         );
         return {
             ok: false,
@@ -425,11 +588,11 @@ async function generate({
     }
 
     const hasGroqKey = typeof process.env.GROQ_API_KEY === 'string' && Boolean(process.env.GROQ_API_KEY.trim());
-    const hasGroqModel = typeof process.env.GROQ_MODEL === 'string' && Boolean(process.env.GROQ_MODEL.trim());
+    const resolvedGroqModel = resolveGroqModel(groqModel);
 
-    if (!hasGroqKey || !hasGroqModel) {
+    if (!hasGroqKey || !resolvedGroqModel) {
         console.warn(
-            `[_ai-client] Gemini falló (${geminiResult.fallbackReason}: ${geminiResult.error}), pero falta ${!hasGroqKey ? 'GROQ_API_KEY' : 'GROQ_MODEL'}; devolviendo error original de Gemini.`
+            `[_ai-client] Gemini falló (${geminiResult.fallbackReason}, HTTP ${geminiResult.statusCode}: ${geminiResult.error}), pero falta ${!hasGroqKey ? 'GROQ_API_KEY' : 'GROQ_MODEL'}; devolviendo error original de Gemini.`
         );
         return {
             ok: false,
@@ -441,10 +604,11 @@ async function generate({
     }
 
     console.warn(
-        `[_ai-client] Gemini falló (${geminiResult.fallbackReason}: ${geminiResult.error}). Saltando a respaldo Groq...`
+        `[_ai-client] Gemini falló (${geminiResult.fallbackReason}, HTTP ${geminiResult.statusCode}: ${geminiResult.error}). Saltando a respaldo Groq...`
     );
 
     const groqResult = await callGroq({
+        groqModel: resolvedGroqModel,
         systemInstruction,
         contents,
         temperature,
@@ -477,5 +641,6 @@ async function generate({
 module.exports = {
     generate,
     GEMINI_TIMEOUT_MS,
-    GROQ_TIMEOUT_MS
+    GROQ_TIMEOUT_MS,
+    RETRYABLE_HTTP_STATUSES
 };
