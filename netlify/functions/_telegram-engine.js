@@ -467,8 +467,11 @@ async function downloadTelegramMedia(fileId, timeoutMs = TELEGRAM_MEDIA_DOWNLOAD
     }
 }
 
-async function sendAndSaveBotReply(chatId, leadRef, replyText, idPrefix = 'bot-sys') {
-    const sent = await sendTelegramMessage(chatId, replyText);
+async function sendAndSaveBotReply(chatId, leadRef, replyText, idPrefix = 'bot-sys', channelAdapter = null) {
+    const sendFn = (channelAdapter && typeof channelAdapter.sendMessage === 'function')
+        ? channelAdapter.sendMessage
+        : sendTelegramMessage;
+    const sent = await sendFn(chatId, replyText);
     if (sent.ok) {
         const botNow = Date.now();
         const botMsg = {
@@ -846,9 +849,10 @@ function buildHandoffRequirementsPromptLines(handoffRequirements) {
     ];
 }
 
-async function generatePresaleReply({ leadData, recentMessages, knowledgeBase, personality, handoffRequirements, media = null }) {
+async function generatePresaleReply({ leadData, recentMessages, knowledgeBase, personality, handoffRequirements, media = null, channelName = 'Telegram' }) {
+    const safeChannelName = (typeof channelName === 'string' && channelName.trim()) ? channelName.trim() : 'Telegram';
     const contactName = (leadData && leadData.contact) ? String(leadData.contact).trim() : 'Cliente';
-    const company = (leadData && leadData.company && leadData.company !== 'Telegram')
+    const company = (leadData && leadData.company && leadData.company !== 'Telegram' && leadData.company !== 'WhatsApp')
         ? String(leadData.company).trim()
         : '';
     const email = (leadData && leadData.email) ? String(leadData.email).trim() : '';
@@ -868,12 +872,12 @@ async function generatePresaleReply({ leadData, recentMessages, knowledgeBase, p
     if (currentValue > 0) knownParts.push(`ValorEstimado=${currentValue}`);
 
     const systemLines = [
-        'Eres el Asistente IA de atención pre-venta en Telegram.',
+        `Eres el Asistente IA de atención pre-venta en ${safeChannelName}.`,
         'Tu función es ESTRICTAMENTE pre-venta, conversando como una persona real: amable, directa y natural en español.',
         '',
         'REGLAS DE CONVERSACIÓN (OBLIGATORIAS):',
         '- MENSAJES CORTOS Y NATURALES: Conversa como un asesor real, amable y directo (sin rodeos ni interrogatorios), manteniendo las respuestas breves y fáciles de leer en celular.',
-        '- FORMATO DE TEXTO PLANO PARA TELEGRAM: En "reply" usa ÚNICAMENTE texto plano limpio. PROHIBIDO usar formato Markdown como **negritas**, *cursivas*, `código` o # encabezados. Cuando enumeres productos, opciones o pasos, usa saltos de línea reales (\\n) y viñetas simples ("- ") para evitar bloques de texto pegados.',
+        `- FORMATO DE TEXTO PLANO PARA ${safeChannelName.toUpperCase()}: En "reply" usa ÚNICAMENTE texto plano limpio. PROHIBIDO usar formato Markdown como **negritas**, *cursivas*, \`código\` o # encabezados. Cuando enumeres productos, opciones o pasos, usa saltos de línea reales (\\n) y viñetas simples ("- ") para evitar bloques de texto pegados.`,
         '- PRIMERO RESPONDE, LUEGO PREGUNTA: Si el cliente pregunta un precio o dato que SÍ está en la Base de Conocimiento, dáselo de inmediato en esa misma respuesta. NUNCA retengas el precio ni la información para exigirle primero su teléfono, correo o ciudad.',
         '- CERO BUCLES AL IDENTIFICAR PRODUCTOS: Si el cliente no sabe el nombre exacto del producto (ej. dice "una bolsa bandolera" o "no sé el nombre"), NO le vuelvas a pedir el nombre exacto; muéstrale de inmediato las opciones reales de tu Base de Conocimiento que coincidan estrictamente con esa categoría (nunca mezcles productos de otra categoría, como mochilas si pidió bandolera) con su precio, y pregúntale cuál le interesa.',
         '- AGRUPA PREGUNTAS: Cuando falten datos configurados antes del traspaso (ej. cantidad, ciudad, teléfono o correo), pídelos juntos en máximo 1 mensaje amable y corto, no en 4 preguntas separadas una por una.',
@@ -1047,8 +1051,10 @@ function buildEnrichedRecentMessages(leadData) {
         : [];
 
     return baseMessages.map((m) => {
-        if (!m || !m.telegramMessageId) return m;
-        const noteText = mediaNotesByMsgId.get(String(m.telegramMessageId));
+        if (!m) return m;
+        const msgId = m.waMessageId || m.telegramMessageId;
+        if (!msgId) return m;
+        const noteText = mediaNotesByMsgId.get(String(msgId));
         if (!noteText) return m;
         return Object.assign({}, m, {
             text: `${String(m.text || '').trim()}\n(${noteText})`
@@ -1118,10 +1124,18 @@ function isContradictoryHandoffReply(reply) {
     return /\b(telefono|numero|correo|email|ciudad|whatsapp|datos de contacto|desea(s|ria|rian)? que (un |una )?(asesor|vendedor)|gustaria que (un |una )?(asesor|vendedor)|quiere(s)? (hablar|comunicarse|que (un |una )?(asesor|vendedor))|le (marque|llame|contacte)|te (marque|llame|contacte)|me puede(s)? (compartir|indicar|dar|proporcionar)|me comparte(s)?)\b/.test(norm);
 }
 
-async function runPresaleEngine(db, workspaceId, { chatId, text, telegramMessageId, incomingMsgCreatedAt, mediaMeta, skipPhase0 = false, leadId, leadRef, leadData }) {
+async function runPresaleEngine(db, workspaceId, { chatId, text, telegramMessageId, incomingMsgCreatedAt, mediaMeta, skipPhase0 = false, leadId, leadRef, leadData, channelAdapter = null }) {
+    const channelName = (channelAdapter && channelAdapter.channelName) ? String(channelAdapter.channelName) : 'Telegram';
+    const sendMessageFn = (channelAdapter && typeof channelAdapter.sendMessage === 'function')
+        ? channelAdapter.sendMessage
+        : sendTelegramMessage;
+    const downloadMediaFn = (channelAdapter && typeof channelAdapter.downloadMedia === 'function')
+        ? channelAdapter.downloadMedia
+        : downloadTelegramMedia;
+
     // Multimedia no soportada (video, video_note, document): respuesta amable fija sin gastar IA
     if (mediaMeta && mediaMeta.unsupported) {
-        const sent = await sendAndSaveBotReply(chatId, leadRef, UNSUPPORTED_MEDIA_REPLY, 'bot-media');
+        const sent = await sendAndSaveBotReply(chatId, leadRef, UNSUPPORTED_MEDIA_REPLY, 'bot-media', channelAdapter);
         return { autoReply: sent.ok ? 'unsupported_media' : 'unsupported_media_send_failed' };
     }
 
@@ -1143,7 +1157,7 @@ async function runPresaleEngine(db, workspaceId, { chatId, text, telegramMessage
     if (!mediaMeta && !skipPhase0) {
         const quickMatch = matchQuickReply(text, quickReplies);
         if (quickMatch && quickMatch.reply) {
-            const sent = await sendTelegramMessage(chatId, quickMatch.reply);
+            const sent = await sendMessageFn(chatId, quickMatch.reply);
             if (sent.ok) {
                 const botNow = Date.now();
                 const botMsg = {
@@ -1175,21 +1189,21 @@ async function runPresaleEngine(db, workspaceId, { chatId, text, telegramMessage
     }
 
     if (!process.env.GROQ_API_KEY && !process.env.GEMINI_API_KEY) {
-        console.warn('[telegram-webhook] Faltan GROQ_API_KEY y GEMINI_API_KEY; omitiendo respuesta IA.');
+        console.warn(`[${channelName.toLowerCase()}-engine] Faltan GROQ_API_KEY y GEMINI_API_KEY; omitiendo respuesta IA.`);
         return { autoReply: 'skipped_no_ai_key' };
     }
 
     let mediaPayload = null;
     if (mediaMeta) {
         if (mediaMeta.tooLarge) {
-            const sent = await sendAndSaveBotReply(chatId, leadRef, MEDIA_TOO_LARGE_REPLY, 'bot-media');
+            const sent = await sendAndSaveBotReply(chatId, leadRef, MEDIA_TOO_LARGE_REPLY, 'bot-media', channelAdapter);
             return { autoReply: sent.ok ? 'media_too_large' : 'media_too_large_send_failed' };
         }
 
-        const dl = await downloadTelegramMedia(mediaMeta.fileId, TELEGRAM_MEDIA_DOWNLOAD_TIMEOUT_MS);
+        const dl = await downloadMediaFn(mediaMeta.fileId, TELEGRAM_MEDIA_DOWNLOAD_TIMEOUT_MS);
         if (!dl.ok) {
             const fallbackMsg = dl.reason === 'too_large' ? MEDIA_TOO_LARGE_REPLY : MEDIA_PROCESSING_ERROR_REPLY;
-            const sent = await sendAndSaveBotReply(chatId, leadRef, fallbackMsg, 'bot-media');
+            const sent = await sendAndSaveBotReply(chatId, leadRef, fallbackMsg, 'bot-media', channelAdapter);
             return {
                 autoReply: dl.reason === 'too_large' ? 'media_too_large' : 'media_download_failed',
                 sentFallback: sent.ok,
@@ -1199,12 +1213,12 @@ async function runPresaleEngine(db, workspaceId, { chatId, text, telegramMessage
 
         mediaPayload = {
             kind: mediaMeta.kind,
-            mimeType: mediaMeta.mimeType,
+            mimeType: dl.mimeType || mediaMeta.mimeType,
             base64Data: dl.base64Data
         };
     }
 
-    const resolvedMediaMsgId = (mediaMeta && mediaMeta.telegramMessageId) || telegramMessageId;
+    const resolvedMediaMsgId = (mediaMeta && (mediaMeta.waMessageId || mediaMeta.telegramMessageId)) || telegramMessageId;
     const resolvedMediaCreatedAt = Number(mediaMeta && mediaMeta.createdAt) || Number(incomingMsgCreatedAt) || Date.now();
     const isAudioMedia = Boolean(mediaPayload && (mediaPayload.kind === 'voice' || mediaPayload.kind === 'audio'));
 
@@ -1216,7 +1230,7 @@ async function runPresaleEngine(db, workspaceId, { chatId, text, telegramMessage
         if (!transcription.ok) {
             const silentNow = Date.now();
             const silentTime = nowHHMM();
-            const sent = await sendTelegramMessage(chatId, SILENT_AUDIO_REPLY);
+            const sent = await sendMessageFn(chatId, SILENT_AUDIO_REPLY);
             const silentUpdate = {
                 updatedAt: silentNow,
                 history: FieldValue.arrayUnion({
@@ -1263,7 +1277,10 @@ async function runPresaleEngine(db, workspaceId, { chatId, text, telegramMessage
         let targetIdx = -1;
         if (resolvedMediaMsgId) {
             targetIdx = recentMessages.findIndex(
-                (m) => m && m.telegramMessageId && String(m.telegramMessageId) === String(resolvedMediaMsgId)
+                (m) => m && (
+                    (m.waMessageId && String(m.waMessageId) === String(resolvedMediaMsgId))
+                    || (m.telegramMessageId && String(m.telegramMessageId) === String(resolvedMediaMsgId))
+                )
             );
         }
         if (targetIdx === -1) {
@@ -1290,12 +1307,13 @@ async function runPresaleEngine(db, workspaceId, { chatId, text, telegramMessage
             knowledgeBase,
             personality,
             handoffRequirements,
-            media: presaleMedia
+            media: presaleMedia,
+            channelName
         });
     } catch (aiErr) {
         if (mediaPayload) {
-            console.error('[telegram-webhook] Error de IA procesando multimedia:', aiErr && aiErr.message ? aiErr.message : aiErr);
-            const sent = await sendAndSaveBotReply(chatId, leadRef, MEDIA_PROCESSING_ERROR_REPLY, 'bot-media');
+            console.error(`[${channelName.toLowerCase()}-engine] Error de IA procesando multimedia:`, aiErr && aiErr.message ? aiErr.message : aiErr);
+            const sent = await sendAndSaveBotReply(chatId, leadRef, MEDIA_PROCESSING_ERROR_REPLY, 'bot-media', channelAdapter);
             return {
                 autoReply: 'media_ai_error',
                 sentFallback: sent.ok,
@@ -1307,13 +1325,13 @@ async function runPresaleEngine(db, workspaceId, { chatId, text, telegramMessage
 
     if (!aiResult || !aiResult.reply) {
         if (mediaPayload) {
-            const sent = await sendAndSaveBotReply(chatId, leadRef, MEDIA_PROCESSING_ERROR_REPLY, 'bot-media');
+            const sent = await sendAndSaveBotReply(chatId, leadRef, MEDIA_PROCESSING_ERROR_REPLY, 'bot-media', channelAdapter);
             return { autoReply: 'media_invalid_ai_output', sentFallback: sent.ok };
         }
         return { autoReply: 'skipped_invalid_ai_output' };
     }
 
-    const sent = await sendTelegramMessage(chatId, aiResult.reply);
+    const sent = await sendMessageFn(chatId, aiResult.reply);
     const botNow = Date.now();
     const botTime = nowHHMM();
     const botUpdate = {

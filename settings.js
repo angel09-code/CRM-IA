@@ -57,10 +57,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const params = new URLSearchParams(window.location.search);
             const sec = String(params.get('section') || '').trim().toLowerCase();
             if (sec === 'templates' || sec === 'plantillas') return 'sec-templates';
+            if (sec === 'whatsapp' || sec === 'canales') return 'sec-whatsapp';
             if (sec === 'team' || sec === 'equipo') return 'sec-team';
             if (sec === 'appearance' || sec === 'apariencia') return 'sec-appearance';
             const hash = String(window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
             if (hash === 'templates' || hash === 'sec-templates') return 'sec-templates';
+            if (hash === 'whatsapp' || hash === 'sec-whatsapp') return 'sec-whatsapp';
             if (hash === 'team' || hash === 'sec-team') return 'sec-team';
             if (hash === 'appearance' || hash === 'sec-appearance') return 'sec-appearance';
         } catch (e) { /* ignore */ }
@@ -1150,6 +1152,176 @@ document.addEventListener('DOMContentLoaded', () => {
         if (canManage) {
             renderTemplatesTable();
         }
+        if (strictAdmin) {
+            initWhatsAppPanel();
+        }
+    }
+
+    // =====================================================================
+    // 5B. CONEXIÓN WHATSAPP (QR MULTI-CLIENTE EN TIEMPO REAL)
+    // =====================================================================
+    const waStatusPill = document.getElementById('wa-status-pill');
+    const waStatusSubtitle = document.getElementById('wa-status-subtitle');
+    const waQrPanel = document.getElementById('wa-qr-panel');
+    const waQrImage = document.getElementById('wa-qr-image');
+    const waConnectBtn = document.getElementById('btn-wa-connect');
+    const waDisconnectBtn = document.getElementById('btn-wa-disconnect');
+    let waSettingsUnsub = null;
+    let waSubscribedWorkspaceId = null;
+
+    function renderWhatsAppState(data) {
+        if (!waStatusPill) return;
+        const status = (data && data.status) ? String(data.status).toLowerCase() : 'disconnected';
+        const phone = (data && data.connectedPhone) ? String(data.connectedPhone).trim() : '';
+        const name = (data && data.connectedName) ? String(data.connectedName).trim() : '';
+        const qrDataUrl = (data && data.qrDataUrl) ? String(data.qrDataUrl) : '';
+
+        waStatusPill.className = 'wa-status-pill';
+
+        if (status === 'connected' && phone) {
+            waStatusPill.classList.add('connected');
+            waStatusPill.textContent = `🟢 Conectado (+${phone})`;
+            if (waStatusSubtitle) {
+                waStatusSubtitle.textContent = name
+                    ? `Vinculado como "${name}" (+${phone}). Los mensajes entrantes y tu Asistente IA están activos en tiempo real.`
+                    : `Número +${phone} vinculado y respondiendo en vivo con el CRM.`;
+            }
+            if (waQrPanel) waQrPanel.hidden = true;
+            if (waConnectBtn) {
+                waConnectBtn.textContent = '🔄 Reconectar WhatsApp';
+                waConnectBtn.disabled = false;
+            }
+            if (waDisconnectBtn) {
+                waDisconnectBtn.hidden = false;
+                waDisconnectBtn.disabled = false;
+            }
+            return;
+        }
+
+        if (status === 'qr' && qrDataUrl) {
+            waStatusPill.classList.add('qr');
+            waStatusPill.textContent = '📱 Escanea el código QR';
+            if (waStatusSubtitle) {
+                waStatusSubtitle.textContent = 'Escanea este código desde WhatsApp en tu celular (se actualiza automáticamente).';
+            }
+            if (waQrImage) waQrImage.src = qrDataUrl;
+            if (waQrPanel) waQrPanel.hidden = false;
+            if (waConnectBtn) {
+                waConnectBtn.textContent = '🔄 Generar nuevo QR';
+                waConnectBtn.disabled = false;
+            }
+            if (waDisconnectBtn) {
+                waDisconnectBtn.hidden = false;
+                waDisconnectBtn.disabled = false;
+            }
+            return;
+        }
+
+        if (status === 'starting' || status === 'reconnecting' || status === 'disconnecting') {
+            waStatusPill.classList.add('pending');
+            waStatusPill.textContent = status === 'disconnecting' ? '⏳ Desconectando…' : '⏳ Generando código QR…';
+            if (waStatusSubtitle) {
+                waStatusSubtitle.textContent = status === 'disconnecting'
+                    ? 'Cerrando la sesión de WhatsApp de forma segura…'
+                    : 'Solicitando conexión al puente de WhatsApp. El QR aparecerá en unos segundos…';
+            }
+            if (waQrPanel) waQrPanel.hidden = true;
+            if (waConnectBtn) waConnectBtn.disabled = true;
+            if (waDisconnectBtn) waDisconnectBtn.disabled = true;
+            return;
+        }
+
+        waStatusPill.classList.add('disconnected');
+        waStatusPill.textContent = '⚪ Desconectado';
+        if (waStatusSubtitle) {
+            waStatusSubtitle.textContent = 'Haz clic en "Conectar WhatsApp (QR)" para vincular el número de tu negocio en 10 segundos.';
+        }
+        if (waQrPanel) waQrPanel.hidden = true;
+        if (waConnectBtn) {
+            waConnectBtn.textContent = '📱 Conectar WhatsApp (QR)';
+            waConnectBtn.disabled = false;
+        }
+        if (waDisconnectBtn) {
+            waDisconnectBtn.hidden = true;
+            waDisconnectBtn.disabled = false;
+        }
+    }
+
+    function initWhatsAppPanel() {
+        const db = window.firebaseDB || (window.firebase && window.firebase.firestore ? window.firebase.firestore() : null);
+        const workspaceId = (window.CRMStore && typeof window.CRMStore.getWorkspaceId === 'function' && window.CRMStore.getWorkspaceId())
+            || (window.CRMUser && window.CRMUser.workspaceId)
+            || null;
+
+        if (!db || !workspaceId) return;
+        if (waSubscribedWorkspaceId === workspaceId && waSettingsUnsub) return;
+
+        if (waSettingsUnsub) {
+            try { waSettingsUnsub(); } catch (e) { /* ignore */ }
+            waSettingsUnsub = null;
+        }
+        waSubscribedWorkspaceId = workspaceId;
+
+        waSettingsUnsub = db
+            .collection('workspaces')
+            .doc(workspaceId)
+            .collection('settings')
+            .doc('whatsapp')
+            .onSnapshot(
+                (snap) => renderWhatsAppState(snap.exists ? (snap.data() || {}) : {}),
+                (err) => console.warn('[Settings] Error escuchando estado de WhatsApp:', err)
+            );
+    }
+
+    async function sendWhatsAppManageAction(action) {
+        const currentUser = window.firebaseAuth && window.firebaseAuth.currentUser;
+        if (!currentUser || typeof currentUser.getIdToken !== 'function') {
+            CRMUI.toast('Necesitas sesión activa para gestionar WhatsApp.', 'error');
+            return;
+        }
+        const workspaceId = (window.CRMStore && typeof window.CRMStore.getWorkspaceId === 'function' && window.CRMStore.getWorkspaceId())
+            || (window.CRMUser && window.CRMUser.workspaceId)
+            || null;
+
+        try {
+            if (waConnectBtn) waConnectBtn.disabled = true;
+            if (waDisconnectBtn) waDisconnectBtn.disabled = true;
+
+            const idToken = await currentUser.getIdToken();
+            const res = await fetch('/.netlify/functions/whatsapp-manage', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${idToken}`
+                },
+                body: JSON.stringify({ action, workspaceId })
+            });
+            const data = await res.json().catch(() => null);
+            if (!res.ok || !data || data.ok === false) {
+                throw new Error((data && data.error) || `HTTP ${res.status}`);
+            }
+            CRMUI.toast(
+                action === 'connect'
+                    ? 'Solicitando código QR de WhatsApp…'
+                    : 'Desconectando sesión de WhatsApp…',
+                'info'
+            );
+        } catch (err) {
+            CRMUI.toast(`No se pudo completar la acción: ${err.message}`, 'error');
+            if (waConnectBtn) waConnectBtn.disabled = false;
+            if (waDisconnectBtn) waDisconnectBtn.disabled = false;
+        }
+    }
+
+    if (waConnectBtn) {
+        waConnectBtn.addEventListener('click', () => sendWhatsAppManageAction('connect'));
+    }
+    if (waDisconnectBtn) {
+        waDisconnectBtn.addEventListener('click', () => {
+            if (window.confirm('¿Seguro que deseas desconectar WhatsApp de este espacio de trabajo?')) {
+                sendWhatsAppManageAction('disconnect');
+            }
+        });
     }
 
     window.addEventListener('crm:roles-updated', () => {

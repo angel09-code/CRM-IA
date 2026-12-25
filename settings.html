@@ -81,6 +81,9 @@
                 <button type="button" class="settings-tab" data-target="sec-templates" id="tab-templates" data-manage-team hidden>
                     <span>⚡</span> Plantillas rápidas
                 </button>
+                <button type="button" class="settings-tab" data-target="sec-whatsapp" id="tab-whatsapp" data-strict-admin hidden>
+                    <span>💬</span> WhatsApp
+                </button>
             </aside>
 
             <!-- CONTENIDO DINÁMICO DE CADA SECCIÓN -->
@@ -217,6 +220,48 @@
                                 </tr>
                             </tbody>
                         </table>
+                    </div>
+                </section>
+
+                <!-- =========================================================
+                     SECCIÓN: WHATSAPP (CONEXIÓN QR MULTI-CLIENTE) — SOLO ADMIN
+                     ========================================================= -->
+                <section id="sec-whatsapp" class="settings-panel" data-strict-admin hidden>
+                    <div class="panel-header">
+                        <div>
+                            <h2>💬 Conexión de WhatsApp</h2>
+                            <p>Vincula el WhatsApp de tu negocio escaneando un código QR para recibir mensajes, responder con tu Asistente IA y chatear desde Conversaciones.</p>
+                        </div>
+                    </div>
+
+                    <div class="config-card wa-connect-card">
+                        <div class="wa-status-row">
+                            <div>
+                                <h3>Estado de la conexión</h3>
+                                <p class="helper-text" id="wa-status-subtitle">Aún no hay un número vinculado en este espacio de trabajo.</p>
+                            </div>
+                            <span class="wa-status-pill disconnected" id="wa-status-pill">⚪ Desconectado</span>
+                        </div>
+
+                        <div class="wa-actions-row">
+                            <button type="button" id="btn-wa-connect" class="btn-primary-crm">📱 Conectar WhatsApp (QR)</button>
+                            <button type="button" id="btn-wa-disconnect" class="btn-secondary" hidden>🔌 Desconectar</button>
+                        </div>
+
+                        <div class="wa-qr-panel" id="wa-qr-panel" hidden>
+                            <div class="wa-qr-frame">
+                                <img id="wa-qr-image" src="" alt="Código QR de WhatsApp" class="wa-qr-img">
+                            </div>
+                            <ol class="wa-qr-steps">
+                                <li>Abre <strong>WhatsApp</strong> en el teléfono que deseas conectar al CRM.</li>
+                                <li>Toca <strong>Menú (⋮)</strong> o <strong>Configuración</strong> → <strong>Dispositivos vinculados</strong>.</li>
+                                <li>Toca <strong>Vincular un dispositivo</strong> y escanea este código QR.</li>
+                            </ol>
+                        </div>
+
+                        <div class="wa-notice-box">
+                            <strong>Buenas prácticas:</strong> La conexión rápida por QR está diseñada para <strong>atención a clientes y pre-venta entrante</strong> (evita envíos masivos en frío para proteger tu número). Cuando tu empresa cuente con portafolio verificado en Meta, también puedes activar la API oficial de WhatsApp Cloud sin cambiar tu CRM.
+                        </div>
                     </div>
                 </section>
 
