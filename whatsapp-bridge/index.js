@@ -19,6 +19,7 @@ const path = require('path');
 const http = require('http');
 const pino = require('pino');
 const QRCode = require('qrcode');
+const admin = require('firebase-admin');
 const { Boom } = require('@hapi/boom');
 const {
     default: makeWASocket,
@@ -57,13 +58,43 @@ const CRM_API_URL = (process.env.CRM_API_URL || 'https://proyecto-crm-ia.netlify
 const BRIDGE_SECRET = (process.env.WHATSAPP_BRIDGE_SECRET || '').trim();
 const BRIDGE_PORT = Number(process.env.PORT || process.env.BRIDGE_PORT || 3099);
 const DEBOUNCE_MS = Math.max(1000, Number(process.env.DEBOUNCE_MS || 5000));
-const POLL_INTERVAL_MS = Math.max(1500, Number(process.env.POLL_INTERVAL_MS || 2500));
 const MAX_MEDIA_BYTES = 2 * 1024 * 1024;
 
 if (!BRIDGE_SECRET) {
     console.error('[Bridge] Falta WHATSAPP_BRIDGE_SECRET.');
     process.exit(1);
 }
+
+function initFirestoreAdmin() {
+    const projectId = (process.env.FIREBASE_PROJECT_ID || '').trim();
+    const clientEmail = (process.env.FIREBASE_CLIENT_EMAIL || '').trim();
+    const rawPrivateKey = process.env.FIREBASE_PRIVATE_KEY || '';
+    const privateKey = rawPrivateKey.replace(/^["']|["']$/g, '').replace(/\\n/g, '\n').trim();
+
+    const missing = [];
+    if (!projectId) missing.push('FIREBASE_PROJECT_ID');
+    if (!clientEmail) missing.push('FIREBASE_CLIENT_EMAIL');
+    if (!privateKey) missing.push('FIREBASE_PRIVATE_KEY');
+
+    if (missing.length > 0) {
+        console.error(`[Bridge] Faltan variables obligatorias de Firebase Admin: ${missing.join(', ')}. Configúralas para habilitar los listeners en tiempo real (onSnapshot) sin polling.`);
+        process.exit(1);
+    }
+
+    if (!admin.apps.length) {
+        admin.initializeApp({
+            credential: admin.credential.cert({
+                projectId,
+                clientEmail,
+                privateKey
+            })
+        });
+    }
+
+    return admin.firestore();
+}
+
+const firestoreDb = initFirestoreAdmin();
 
 const sessions = new Map(); // workspaceId -> SessionState
 const globalLogs = [];
@@ -576,51 +607,142 @@ async function migrateLocalAuthIfPresent(defaultWorkspaceId) {
     }
 }
 
-let isPolling = false;
-async function pollCRM() {
-    if (isPolling) return;
-    isPolling = true;
+// Reclamo atómico anti-duplicados: solo procesa si status sigue siendo 'pending'
+async function claimPendingDoc(db, docRef) {
+    return db.runTransaction(async (tx) => {
+        const snap = await tx.get(docRef);
+        if (!snap.exists) return null;
+        const data = snap.data() || {};
+        if (data.status !== 'pending') return null;
+        tx.update(docRef, {
+            status: 'processing',
+            claimedAt: Date.now()
+        });
+        return data;
+    });
+}
+
+async function handleCommandDoc(db, docSnap) {
+    let cmd;
     try {
-        const data = await apiGet('action=poll');
-
-        // 1. Procesar comandos (connect / disconnect) enviados desde Ajustes del CRM
-        const commands = Array.isArray(data.commands) ? data.commands : [];
-        for (const cmd of commands) {
-            if (!cmd || !cmd.workspaceId) continue;
-            if (cmd.action === 'connect') {
-                logEvent(cmd.workspaceId, 'Comando recibido desde CRM: CONECTAR WhatsApp');
-                startSession(cmd.workspaceId);
-            } else if (cmd.action === 'disconnect') {
-                logEvent(cmd.workspaceId, 'Comando recibido desde CRM: DESCONECTAR WhatsApp');
-                await stopSession(cmd.workspaceId, { logout: true });
-            }
-        }
-
-        // 2. Enviar mensajes manuales escritos por asesores en Conversaciones
-        const outbound = Array.isArray(data.outbound) ? data.outbound : [];
-        for (const item of outbound) {
-            if (!item || !item.text) continue;
-            const session = sessions.get(item.workspaceId)
-                || (sessions.size === 1 ? Array.from(sessions.values())[0] : null);
-            if (!session || session.status !== 'connected' || !session.sock) {
-                logEvent(item.workspaceId, `Sesión no conectada para enviar mensaje manual a ${item.to}`);
-                continue;
-            }
-            const jid = item.jid || (await resolveJidForOutbound(session, item.to));
-            if (!jid) continue;
-            const sent = await session.sock.sendMessage(jid, { text: String(item.text) });
-            if (sent && sent.key && sent.key.id) {
-                session.recentSentIds.add(sent.key.id);
-                setTimeout(() => session.recentSentIds.delete(sent.key.id), 60000);
-            }
-            session.outboundCount += 1;
-            logEvent(session.workspaceId, `Mensaje manual enviado a ${item.to} (${jid}): "${String(item.text).slice(0, 60)}"`);
-        }
+        cmd = await claimPendingDoc(db, docSnap.ref);
     } catch (err) {
-        // Silencioso en fallos transitorios de red
-    } finally {
-        isPolling = false;
+        logEvent('', `Error reclamando comando ${docSnap.id}: ${err.message}`);
+        return;
     }
+    if (!cmd) return;
+
+    const workspaceId = typeof cmd.workspaceId === 'string' ? cmd.workspaceId.trim() : '';
+    const action = typeof cmd.action === 'string' ? cmd.action.trim().toLowerCase() : '';
+
+    if (!workspaceId) {
+        await docSnap.ref.update({ status: 'failed', error: 'missing_workspaceId', failedAt: Date.now() }).catch(() => {});
+        return;
+    }
+
+    try {
+        if (action === 'connect') {
+            logEvent(workspaceId, 'Comando en tiempo real recibido: CONECTAR WhatsApp');
+            startSession(workspaceId);
+        } else if (action === 'disconnect') {
+            logEvent(workspaceId, 'Comando en tiempo real recibido: DESCONECTAR WhatsApp');
+            await stopSession(workspaceId, { logout: true });
+        } else {
+            await docSnap.ref.update({ status: 'failed', error: `unknown_action:${action}`, failedAt: Date.now() }).catch(() => {});
+            return;
+        }
+        await docSnap.ref.update({ status: 'dispatched', dispatchedAt: Date.now() }).catch(() => {});
+    } catch (err) {
+        logEvent(workspaceId, `Error ejecutando comando ${action}: ${err.message}`);
+        await docSnap.ref.update({ status: 'failed', error: err.message || 'command_error', failedAt: Date.now() }).catch(() => {});
+    }
+}
+
+async function handleOutboundDoc(db, docSnap) {
+    let item;
+    try {
+        item = await claimPendingDoc(db, docSnap.ref);
+    } catch (err) {
+        logEvent('', `Error reclamando mensaje saliente ${docSnap.id}: ${err.message}`);
+        return;
+    }
+    if (!item) return;
+
+    const workspaceId = typeof item.workspaceId === 'string' ? item.workspaceId.trim() : '';
+    const text = typeof item.text === 'string' ? item.text.trim() : '';
+
+    if (!text) {
+        await docSnap.ref.update({ status: 'failed', error: 'empty_text', failedAt: Date.now() }).catch(() => {});
+        return;
+    }
+
+    const session = sessions.get(workspaceId)
+        || (sessions.size === 1 ? Array.from(sessions.values())[0] : null);
+
+    if (!session || session.status !== 'connected' || !session.sock) {
+        logEvent(workspaceId, `Sesión no conectada para enviar mensaje manual a ${item.to}`);
+        await docSnap.ref.update({ status: 'failed', error: 'session_not_connected', failedAt: Date.now() }).catch(() => {});
+        return;
+    }
+
+    try {
+        const jid = item.jid || (await resolveJidForOutbound(session, item.to));
+        if (!jid) {
+            await docSnap.ref.update({ status: 'failed', error: 'invalid_destination', failedAt: Date.now() }).catch(() => {});
+            return;
+        }
+
+        const sent = await session.sock.sendMessage(jid, { text });
+        if (sent && sent.key && sent.key.id) {
+            session.recentSentIds.add(sent.key.id);
+            setTimeout(() => session.recentSentIds.delete(sent.key.id), 60000);
+        }
+        session.outboundCount += 1;
+        logEvent(session.workspaceId, `Mensaje manual enviado a ${item.to} (${jid}): "${text.slice(0, 60)}"`);
+        await docSnap.ref.update({ status: 'dispatched', dispatchedAt: Date.now() }).catch(() => {});
+    } catch (err) {
+        logEvent(session.workspaceId, `Error enviando mensaje manual a ${item.to}: ${err.message}`);
+        await docSnap.ref.update({ status: 'failed', error: err.message || 'send_error', failedAt: Date.now() }).catch(() => {});
+    }
+}
+
+function startFirestoreListeners(db) {
+    // Sin orderBy: usa índice automático de campo único (no requiere índices compuestos)
+    db.collection('_whatsapp_bridge_commands')
+        .where('status', '==', 'pending')
+        .onSnapshot(
+            (snapshot) => {
+                for (const change of snapshot.docChanges()) {
+                    if (change.type === 'added') {
+                        handleCommandDoc(db, change.doc).catch((err) => {
+                            logEvent('', `Error no controlado en comando ${change.doc.id}: ${err.message}`);
+                        });
+                    }
+                }
+            },
+            (err) => {
+                logEvent('', `Error en listener _whatsapp_bridge_commands: ${err && err.message ? err.message : err}`);
+            }
+        );
+
+    db.collection('_whatsapp_bridge_outbox')
+        .where('status', '==', 'pending')
+        .onSnapshot(
+            (snapshot) => {
+                for (const change of snapshot.docChanges()) {
+                    if (change.type === 'added') {
+                        handleOutboundDoc(db, change.doc).catch((err) => {
+                            logEvent('', `Error no controlado en outbox ${change.doc.id}: ${err.message}`);
+                        });
+                    }
+                }
+            },
+            (err) => {
+                logEvent('', `Error en listener _whatsapp_bridge_outbox: ${err && err.message ? err.message : err}`);
+            }
+        );
+
+    logEvent('', 'Listeners Firestore en tiempo real activos (_whatsapp_bridge_commands y _whatsapp_bridge_outbox).');
 }
 
 async function bootstrapSessions() {
@@ -678,5 +800,5 @@ const server = http.createServer((req, res) => {
 server.listen(BRIDGE_PORT, () => {
     logEvent('', `Puente Multi-Tenant escuchando en puerto ${BRIDGE_PORT} (/health activo)`);
     bootstrapSessions();
-    setInterval(pollCRM, POLL_INTERVAL_MS);
+    startFirestoreListeners(firestoreDb);
 });

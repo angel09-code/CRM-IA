@@ -10,6 +10,9 @@ Este servicio (`whatsapp-bridge/`) gestiona múltiples cuentas de WhatsApp (una 
 |---|---|
 | `CRM_API_URL` | `https://proyecto-crm-ia.netlify.app/.netlify/functions/whatsapp-bridge-api` |
 | `WHATSAPP_BRIDGE_SECRET` | El mismo valor configurado en Netlify (`Environment variables`) |
+| `FIREBASE_PROJECT_ID` | ID del proyecto de Firebase (mismo valor que en Netlify) |
+| `FIREBASE_CLIENT_EMAIL` | Correo de la cuenta de servicio Firebase Admin (mismo valor que en Netlify) |
+| `FIREBASE_PRIVATE_KEY` | Llave privada de Firebase Admin (mismo valor que en Netlify; soporta `\n` escapados) |
 | `PORT` | `3099` *(Render/Koyeb lo inyectan automáticamente)* |
 | `DEBOUNCE_MS` | `5000` |
 
@@ -22,7 +25,7 @@ Este servicio (`whatsapp-bridge/`) gestiona múltiples cuentas de WhatsApp (una 
    - **Root Directory:** `whatsapp-bridge`
    - **Runtime:** `Docker` (detecta automáticamente `whatsapp-bridge/Dockerfile`)
    - **Instance Type:** `Free` ($0/mes)
-4. Agrega las variables de entorno `CRM_API_URL` y `WHATSAPP_BRIDGE_SECRET`.
+4. Agrega las variables de entorno `CRM_API_URL`, `WHATSAPP_BRIDGE_SECRET`, `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL` y `FIREBASE_PRIVATE_KEY`.
 5. Haz clic en **Create Web Service**.
 6. *(Opcional para evitar suspensión a los 15 min de inactividad)* Crea un monitor gratuito en [uptimerobot.com](https://uptimerobot.com/) que haga ping cada 5 minutos a `https://<tu-servicio>.onrender.com/health`.
 
@@ -40,6 +43,9 @@ Este servicio (`whatsapp-bridge/`) gestiona múltiples cuentas de WhatsApp (una 
      -p 3099:3099 \
      -e CRM_API_URL="https://proyecto-crm-ia.netlify.app/.netlify/functions/whatsapp-bridge-api" \
      -e WHATSAPP_BRIDGE_SECRET="<TU_SECRETO_DE_NETLIFY>" \
+     -e FIREBASE_PROJECT_ID="<TU_FIREBASE_PROJECT_ID>" \
+     -e FIREBASE_CLIENT_EMAIL="<TU_FIREBASE_CLIENT_EMAIL>" \
+     -e FIREBASE_PRIVATE_KEY="<TU_FIREBASE_PRIVATE_KEY>" \
      crm-wa-bridge
    ```
 4. Verifica en `http://<IP_PUBLICA>:3099/health` que responda `{"ok":true}`.
