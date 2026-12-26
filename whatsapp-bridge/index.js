@@ -19,7 +19,8 @@ const path = require('path');
 const http = require('http');
 const pino = require('pino');
 const QRCode = require('qrcode');
-const admin = require('firebase-admin');
+const { initializeApp, getApps, cert } = require('firebase-admin/app');
+const { getFirestore } = require('firebase-admin/firestore');
 const { Boom } = require('@hapi/boom');
 const {
     default: makeWASocket,
@@ -32,10 +33,10 @@ const {
 } = require('@whiskeysockets/baileys');
 
 process.on('unhandledRejection', (err) => {
-    console.warn('[Bridge] unhandledRejection ignorado:', err && err.message ? err.message : err);
+    console.error('[Bridge] unhandledRejection ignorado:', (err && err.stack) || err);
 });
 process.on('uncaughtException', (err) => {
-    console.warn('[Bridge] uncaughtException capturado:', err && err.message ? err.message : err);
+    console.error('[Bridge] uncaughtException capturado:', (err && err.stack) || err);
 });
 
 function loadDotEnv(envPath) {
@@ -81,9 +82,9 @@ function initFirestoreAdmin() {
         process.exit(1);
     }
 
-    if (!admin.apps.length) {
-        admin.initializeApp({
-            credential: admin.credential.cert({
+    if (getApps().length === 0) {
+        initializeApp({
+            credential: cert({
                 projectId,
                 clientEmail,
                 privateKey
@@ -91,7 +92,7 @@ function initFirestoreAdmin() {
         });
     }
 
-    return admin.firestore();
+    return getFirestore();
 }
 
 const firestoreDb = initFirestoreAdmin();
