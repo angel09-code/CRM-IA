@@ -82,26 +82,140 @@ async function resolveFirstStageKey(db, workspaceId) {
     return 'entrantes';
 }
 
-async function findLeadByPhone(leadsCol, fromDigits) {
-    const normalized = normalizeWhatsAppRecipient(fromDigits);
-    const byWaId = await leadsCol.where('waId', '==', normalized).limit(1).get();
-    if (!byWaId.empty) {
-        const doc = byWaId.docs[0];
-        return { ref: doc.ref, id: doc.id, data: doc.data() || {} };
+function extractDigitsFromJidValue(jidVal) {
+    return normalizeDigits(String(jidVal || '').split('@')[0].split(':')[0]);
+}
+
+function parseWhatsAppIdentifiers({ from, jid, altJid } = {}) {
+    const rawJids = [jid, altJid]
+        .map((v) => (typeof v === 'string' ? v.trim() : ''))
+        .filter(Boolean);
+
+    let waLid = '';
+    let lidDigits = '';
+    let phoneJid = '';
+    let phoneDigits = '';
+
+    for (const candidate of rawJids) {
+        if (candidate.endsWith('@lid')) {
+            if (!waLid) {
+                waLid = candidate;
+                lidDigits = extractDigitsFromJidValue(candidate);
+            }
+        } else if (candidate.endsWith('@s.whatsapp.net') || candidate.endsWith('@c.us')) {
+            if (!phoneJid) {
+                phoneJid = candidate;
+                phoneDigits = normalizeWhatsAppRecipient(extractDigitsFromJidValue(candidate));
+            }
+        }
     }
+
+    const fromDigits = normalizeDigits(from);
+    if (!phoneDigits && fromDigits && fromDigits !== lidDigits) {
+        phoneDigits = normalizeWhatsAppRecipient(fromDigits);
+    }
+
+    const primaryJid = rawJids[0] || phoneJid || waLid || '';
+    const fallbackDigits = phoneDigits || fromDigits || lidDigits;
+
+    return {
+        waLid,
+        lidDigits,
+        phoneJid,
+        phoneDigits,
+        primaryJid,
+        fallbackDigits
+    };
+}
+
+function buildIdentifierEnrichmentPatch(existingData, ids) {
+    const data = existingData || {};
+    const patch = {};
+
+    if (ids.waLid && data.waLid !== ids.waLid) {
+        patch.waLid = ids.waLid;
+    }
+
+    const existingWaId = normalizeDigits(data.waId);
+    const existingPhoneDigits = normalizeDigits(data.phone);
+
+    if (ids.phoneDigits) {
+        // Actualizar waId y phone si faltaban o si previamente solo tenían el LID
+        if (!existingWaId || (ids.lidDigits && existingWaId === ids.lidDigits)) {
+            patch.waId = ids.phoneDigits;
+        }
+        if (!existingPhoneDigits || (ids.lidDigits && existingPhoneDigits === ids.lidDigits)) {
+            patch.phone = `+${ids.phoneDigits}`;
+        }
+    } else if (ids.fallbackDigits && !existingWaId) {
+        patch.waId = ids.fallbackDigits;
+    }
+
+    if (ids.primaryJid && data.waJid !== ids.primaryJid) {
+        patch.waJid = ids.primaryJid;
+    }
+
+    return patch;
+}
+
+async function findLeadByIdentifiers(leadsCol, { from, jid, altJid } = {}) {
+    const ids = parseWhatsAppIdentifiers({ from, jid, altJid });
+
+    // 1. Búsqueda directa por waLid
+    if (ids.waLid) {
+        const byLid = await leadsCol.where('waLid', '==', ids.waLid).limit(1).get();
+        if (!byLid.empty) {
+            const doc = byLid.docs[0];
+            return { ref: doc.ref, id: doc.id, data: doc.data() || {}, ids };
+        }
+    }
+
+    // 2. Búsqueda directa por waId (teléfono real normalizado)
+    if (ids.phoneDigits) {
+        const byPhoneWaId = await leadsCol.where('waId', '==', ids.phoneDigits).limit(1).get();
+        if (!byPhoneWaId.empty) {
+            const doc = byPhoneWaId.docs[0];
+            return { ref: doc.ref, id: doc.id, data: doc.data() || {}, ids };
+        }
+    }
+
+    // 3. Búsqueda directa por waId con dígitos del LID (compatibilidad con leads previos)
+    if (ids.lidDigits && ids.lidDigits !== ids.phoneDigits) {
+        const byLidWaId = await leadsCol.where('waId', '==', ids.lidDigits).limit(1).get();
+        if (!byLidWaId.empty) {
+            const doc = byLidWaId.docs[0];
+            return { ref: doc.ref, id: doc.id, data: doc.data() || {}, ids };
+        }
+    }
+
+    // 4. Escaneo tolerante por waLid, waJid, waId o últimos 10 dígitos de phone
     const snap = await leadsCol.get();
     for (const doc of snap.docs) {
         const data = doc.data() || {};
-        if (phonesMatch(data.waId || data.phone, fromDigits)) {
-            return { ref: doc.ref, id: doc.id, data };
+        if (ids.waLid && (data.waLid === ids.waLid || data.waJid === ids.waLid)) {
+            return { ref: doc.ref, id: doc.id, data, ids };
+        }
+        if (ids.phoneDigits && (phonesMatch(data.waId, ids.phoneDigits) || phonesMatch(data.phone, ids.phoneDigits))) {
+            return { ref: doc.ref, id: doc.id, data, ids };
+        }
+        if (ids.lidDigits) {
+            const docWaId = normalizeDigits(data.waId);
+            const docPhone = normalizeDigits(data.phone);
+            if (docWaId === ids.lidDigits || docPhone === ids.lidDigits) {
+                return { ref: doc.ref, id: doc.id, data, ids };
+            }
+        }
+        if (ids.fallbackDigits && phonesMatch(data.waId || data.phone, ids.fallbackDigits)) {
+            return { ref: doc.ref, id: doc.id, data, ids };
         }
     }
     return null;
 }
 
-async function saveIncomingBridgeMessage(db, workspaceId, { from, contactName, text, waMessageId, jid }) {
+async function saveIncomingBridgeMessage(db, workspaceId, { from, contactName, text, waMessageId, jid, altJid }) {
     const leadsCol = db.collection('workspaces').doc(workspaceId).collection('leads');
-    const recipientDigits = normalizeWhatsAppRecipient(from);
+    const ids = parseWhatsAppIdentifiers({ from, jid, altJid });
+    const recipientDigits = ids.phoneDigits || ids.fallbackDigits;
     const displayName = (contactName && String(contactName).trim()) || `+${recipientDigits}`;
     const timeStr = nowHHMM();
     const now = Date.now();
@@ -117,7 +231,7 @@ async function saveIncomingBridgeMessage(db, workspaceId, { from, contactName, t
         incomingMsg.waMessageId = String(waMessageId);
     }
 
-    const existing = await findLeadByPhone(leadsCol, from);
+    const existing = await findLeadByIdentifiers(leadsCol, { from, jid, altJid });
 
     if (existing) {
         const data = existing.data || {};
@@ -140,18 +254,20 @@ async function saveIncomingBridgeMessage(db, workspaceId, { from, contactName, t
             };
         }
 
-        const updatePayload = {
+        const enrichment = buildIdentifierEnrichmentPatch(data, ids);
+        const updatePayload = Object.assign({
             messages: FieldValue.arrayUnion(incomingMsg),
             lastMessage: text,
             lastClientMessageAt: now,
             unread: FieldValue.increment(1),
             unreadCount: FieldValue.increment(1),
-            waId: recipientDigits,
             updatedAt: now
-        };
-        if (jid) updatePayload.waJid = String(jid);
+        }, enrichment);
+
         if (waMessageId) updatePayload.lastWaMessageId = String(waMessageId);
-        if (!data.phone) updatePayload.phone = `+${recipientDigits}`;
+        if (!data.phone && !updatePayload.phone && recipientDigits) {
+            updatePayload.phone = `+${recipientDigits}`;
+        }
         if ((!data.contact || data.contact === 'Sin nombre') && contactName) {
             updatePayload.contact = displayName;
         }
@@ -165,11 +281,10 @@ async function saveIncomingBridgeMessage(db, workspaceId, { from, contactName, t
             duplicate: false,
             aiPaused: Boolean(data.aiPaused),
             incomingMsgCreatedAt: now,
-            leadData: Object.assign({}, data, {
+            leadData: Object.assign({}, data, enrichment, {
                 id: existing.id,
                 contact: updatePayload.contact || data.contact,
                 phone: updatePayload.phone || data.phone,
-                waId: recipientDigits,
                 messages: existingMessages.concat([incomingMsg])
             })
         };
@@ -184,9 +299,10 @@ async function saveIncomingBridgeMessage(db, workspaceId, { from, contactName, t
         company: 'WhatsApp',
         role: 'Contacto',
         segment: 'prospecto',
-        phone: `+${recipientDigits}`,
+        phone: recipientDigits ? `+${recipientDigits}` : '',
         waId: recipientDigits,
-        waJid: jid ? String(jid) : '',
+        waLid: ids.waLid || '',
+        waJid: ids.primaryJid || '',
         lastWaMessageId: waMessageId ? String(waMessageId) : '',
         aiPaused: false,
         email: '',
@@ -448,7 +564,97 @@ exports.handler = async (event) => {
             return jsonResponse(200, { ok: true, workspaceId, cleared: snap.size });
         }
 
-        // D. Mensaje entrante de WhatsApp -> guardar en Firestore + ejecutar IA Pre-venta
+        // D. Eco de respuesta manual enviada desde el teléfono (fromMe: true) -> sincronizar sin IA ni crear leads nuevos
+        if (postAction === 'outbound_echo') {
+            const workspaceId = (typeof body.workspaceId === 'string' && body.workspaceId.trim())
+                || (await resolveFallbackWorkspaceId(db));
+            if (!workspaceId) {
+                return jsonResponse(500, { ok: false, error: 'No se encontró ningún workspace en Firestore.' });
+            }
+
+            const text = typeof body.text === 'string' ? body.text.trim() : '';
+            const jid = body.jid ? String(body.jid).trim() : '';
+            const altJid = body.altJid ? String(body.altJid).trim() : '';
+            const messageId = body.messageId ? String(body.messageId).trim() : '';
+            const now = Number(body.timestamp) > 0 ? Number(body.timestamp) : Date.now();
+
+            if (!text || (!jid && !altJid && !body.from)) {
+                return jsonResponse(200, { ok: true, ignored: true, reason: 'missing_echo_fields' });
+            }
+
+            const leadsCol = db.collection('workspaces').doc(workspaceId).collection('leads');
+            const existing = await findLeadByIdentifiers(leadsCol, {
+                from: body.from || '',
+                jid,
+                altJid
+            });
+
+            // Si no existe lead, ignorar para no llenar el CRM con chats personales
+            if (!existing) {
+                return jsonResponse(200, { ok: true, ignored: true });
+            }
+
+            const data = existing.data || {};
+            const existingMessages = Array.isArray(data.messages) ? data.messages : [];
+            if (
+                messageId
+                && (
+                    String(data.lastWaEchoMessageId || '') === messageId
+                    || existingMessages.some((m) => m && (
+                        String(m.waMessageId || '') === messageId
+                        || String(m.id || '') === `wa-echo-${messageId}`
+                    ))
+                )
+            ) {
+                return jsonResponse(200, {
+                    ok: true,
+                    workspaceId,
+                    leadId: existing.id,
+                    duplicate: true
+                });
+            }
+
+            const echoMsg = {
+                id: messageId ? `wa-echo-${messageId}` : `wa-echo-${now}-${Math.random().toString(36).slice(2, 6)}`,
+                sender: 'agent',
+                text,
+                time: nowHHMM(),
+                createdAt: now,
+                authorName: 'Asesor (WhatsApp)',
+                senderName: 'Asesor (WhatsApp)',
+                authorUid: null,
+                senderRole: 'agent',
+                source: 'whatsapp_phone'
+            };
+            if (messageId) {
+                echoMsg.waMessageId = messageId;
+            }
+
+            const enrichment = buildIdentifierEnrichmentPatch(data, existing.ids);
+            const updatePayload = Object.assign({
+                messages: FieldValue.arrayUnion(echoMsg),
+                lastMessage: text,
+                aiPaused: true,
+                aiPausedAt: now,
+                updatedAt: now
+            }, enrichment);
+
+            if (messageId) {
+                updatePayload.lastWaEchoMessageId = messageId;
+            }
+
+            await existing.ref.update(updatePayload);
+
+            return jsonResponse(200, {
+                ok: true,
+                workspaceId,
+                leadId: existing.id,
+                synced: true,
+                aiPaused: true
+            });
+        }
+
+        // E. Mensaje entrante de WhatsApp -> guardar en Firestore + ejecutar IA Pre-venta
         const workspaceId = (typeof body.workspaceId === 'string' && body.workspaceId.trim())
             || (await resolveFallbackWorkspaceId(db));
         if (!workspaceId) {
@@ -460,11 +666,12 @@ exports.handler = async (event) => {
         const contactName = typeof body.contactName === 'string' ? body.contactName.trim() : '';
         const waMessageId = body.waMessageId ? String(body.waMessageId).trim() : '';
         const jid = body.jid ? String(body.jid).trim() : '';
+        const altJid = body.altJid ? String(body.altJid).trim() : '';
         const media = body.media && typeof body.media === 'object' ? body.media : null;
         const skipPhase0 = Boolean(body.skipPhase0);
 
-        if (!from || !text) {
-            return jsonResponse(400, { ok: false, error: 'Faltan campos obligatorios (from, text).' });
+        if ((!from && !jid && !altJid) || !text) {
+            return jsonResponse(400, { ok: false, error: 'Faltan campos obligatorios (from/jid, text).' });
         }
 
         const result = await saveIncomingBridgeMessage(db, workspaceId, {
@@ -472,7 +679,8 @@ exports.handler = async (event) => {
             contactName,
             text,
             waMessageId,
-            jid
+            jid,
+            altJid
         });
 
         if (result.duplicate) {

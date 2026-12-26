@@ -328,6 +328,42 @@ async function extractIncomingPayload(msg, sock, workspaceId) {
     return { ignored: true };
 }
 
+function extractEchoText(msg) {
+    const content = unwrapMessageContent(msg);
+    if (!content) return '';
+
+    if (content.stickerMessage || content.reactionMessage || content.protocolMessage || content.senderKeyDistributionMessage) {
+        return '';
+    }
+
+    const text =
+        (typeof content.conversation === 'string' && content.conversation.trim())
+        || (content.extendedTextMessage && typeof content.extendedTextMessage.text === 'string' && content.extendedTextMessage.text.trim())
+        || (content.buttonsResponseMessage && content.buttonsResponseMessage.selectedDisplayText)
+        || (content.listResponseMessage && content.listResponseMessage.title)
+        || '';
+
+    if (text) return text.trim();
+
+    if (content.imageMessage) {
+        const caption = (content.imageMessage.caption || '').trim();
+        return caption ? `📷 Imagen: ${caption}` : '📷 Imagen enviada';
+    }
+    if (content.audioMessage) {
+        return content.audioMessage.ptt ? '🎤 Nota de voz' : '🎵 Audio enviado';
+    }
+    if (content.videoMessage) {
+        const caption = (content.videoMessage.caption || '').trim();
+        return caption ? `🎬 Video: ${caption}` : '🎬 Video enviado';
+    }
+    if (content.documentMessage) {
+        const fileName = (content.documentMessage.fileName || '').trim();
+        return fileName ? `📄 Documento: ${fileName}` : '📄 Documento enviado';
+    }
+
+    return '';
+}
+
 async function flushBurst(session, jid) {
     const burst = session.pendingBursts.get(jid);
     if (!burst) return;
@@ -346,6 +382,7 @@ async function flushBurst(session, jid) {
             workspaceId: session.workspaceId,
             from: burst.from,
             jid,
+            altJid: burst.altJid || null,
             contactName: burst.contactName,
             text: combinedText,
             waMessageId: burst.lastMsgId,
@@ -540,8 +577,41 @@ async function startSession(workspaceId) {
                 if (!msg || !msg.key) continue;
                 const jid = msg.key.remoteJid || '';
                 if (!jid || jid === 'status@broadcast' || jid.endsWith('@g.us') || jid.endsWith('@newsletter')) continue;
-                if (msg.key.fromMe) continue;
                 if (msg.key.id && session.recentSentIds.has(msg.key.id)) continue;
+
+                const altJid = msg.key.remoteJidAlt || msg.key.participantAlt || null;
+
+                // Respuesta enviada manualmente desde el teléfono -> sincronizar al CRM sin disparar IA
+                if (msg.key.fromMe === true) {
+                    const echoText = extractEchoText(msg);
+                    if (!echoText) continue;
+
+                    const targetDigits = extractDigitsFromJid(jid);
+                    if (targetDigits) session.knownJidsByDigits.set(targetDigits, jid);
+                    if (altJid) {
+                        const altDigits = extractDigitsFromJid(altJid);
+                        if (altDigits) session.knownJidsByDigits.set(altDigits, jid);
+                    }
+
+                    const rawTs = Number(msg.messageTimestamp || 0);
+                    const timestamp = rawTs > 0 ? (rawTs < 1e12 ? rawTs * 1000 : rawTs) : Date.now();
+
+                    try {
+                        await apiPost({
+                            action: 'outbound_echo',
+                            workspaceId,
+                            jid,
+                            altJid,
+                            text: echoText,
+                            messageId: msg.key.id || '',
+                            timestamp
+                        });
+                        logEvent(workspaceId, `Eco de respuesta desde celular sincronizado (${jid}): "${echoText.slice(0, 60)}"`);
+                    } catch (echoErr) {
+                        logEvent(workspaceId, `Error sincronizando outbound_echo (${jid}): ${echoErr && echoErr.message ? echoErr.message : echoErr}`);
+                    }
+                    continue;
+                }
 
                 const extracted = await extractIncomingPayload(msg, sock, workspaceId);
                 if (!extracted || extracted.ignored) continue;
@@ -549,6 +619,10 @@ async function startSession(workspaceId) {
                 const fromDigits = extractDigitsFromJid(msg.key.participant || jid);
                 if (!fromDigits) continue;
                 session.knownJidsByDigits.set(fromDigits, jid);
+                if (altJid) {
+                    const altDigits = extractDigitsFromJid(altJid);
+                    if (altDigits) session.knownJidsByDigits.set(altDigits, jid);
+                }
 
                 const contactName = (msg.pushName && String(msg.pushName).trim()) || `+${fromDigits}`;
                 session.inboundCount += 1;
@@ -561,12 +635,14 @@ async function startSession(workspaceId) {
                     clearTimeout(existingBurst.timer);
                     existingBurst.texts.push(extracted.text);
                     existingBurst.lastMsgId = msg.key.id || existingBurst.lastMsgId;
+                    existingBurst.altJid = altJid || existingBurst.altJid || null;
                     existingBurst.count += 1;
                     if (extracted.media) existingBurst.media = extracted.media;
                     existingBurst.timer = setTimeout(() => flushBurst(session, jid), DEBOUNCE_MS);
                 } else {
                     session.pendingBursts.set(jid, {
                         from: fromDigits,
+                        altJid,
                         contactName,
                         texts: [extracted.text],
                         lastMsgId: msg.key.id || '',
